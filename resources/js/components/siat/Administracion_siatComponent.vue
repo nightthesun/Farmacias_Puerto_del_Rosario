@@ -9,23 +9,29 @@
            
             <ul class="nav nav-pills mb-3" id="pills-tab" role="tablist">
                 <li class="nav-item">
-                    <a class="nav-link active" id="pills-home-tab" @click="resert_0(1);listarIndex()" data-toggle="pill" href="#pills-home" role="tab" aria-controls="pills-home" aria-selected="true">CUIS / CUFD</a>
+                    <a class="nav-link active" id="pills-home-tab" @click="verPestaña(1); resert_0(1);listarIndex()" data-toggle="pill" href="#pills-home" role="tab" aria-controls="pills-home" aria-selected="true">CUIS / CUFD</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" id="pills-profile-tab" @click="resert_0(2);listar_inicio_v2();" data-toggle="pill" href="#pills-profile" role="tab" aria-controls="pills-profile" aria-selected="false">Sincronización SIAT</a>
+                    <a class="nav-link" id="pills-profile-tab" @click="verPestaña(2); resert_0(2);listar_inicio_v2();" data-toggle="pill" href="#pills-profile" role="tab" aria-controls="pills-profile" aria-selected="false">Sincronización SIAT</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" id="pills-factura-tab" @click="listarTablaSiatConfiguracion()"  data-toggle="pill" href="#pills-factura" role="tab" aria-controls="pills-factura" aria-selected="false">Tipo factura a mostrar</a>
+                    <a class="nav-link" id="pills-factura-tab" @click="verPestaña(3); listarTablaSiatConfiguracion()"  data-toggle="pill" href="#pills-factura" role="tab" aria-controls="pills-factura" aria-selected="false">Tipo factura a mostrar</a>
                 </li>
                  <li class="nav-item">
-                    <a class="nav-link" id="pills-sincro1x1-tab"  data-toggle="pill" href="#pills-sincro1x1" role="tab" aria-controls="pills-sincro1x1" aria-selected="false">Sincronización 1 a 1</a>
+                    <a class="nav-link" id="pills-sincro1x1-tab" @click="verPestaña(4);"  data-toggle="pill" href="#pills-sincro1x1" role="tab" aria-controls="pills-sincro1x1" aria-selected="false">Sincronización 1 a 1</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" id="pills-activar_conti-tab" @click="verPestaña(5); listarTablaSiatConfiguracion()" data-toggle="pill" href="#pills-activar_conti" role="tab" aria-controls="pills-activar_conti" aria-selected="false">Contingencia</a>
+                </li>
+                 <li class="nav-item">
+                    <a class="nav-link" id="pills-facturacion_version-tab" @click="verPestaña(6);listarTablaSiatConfiguracion()"  data-toggle="pill" href="#pills-facturacion_version" role="tab" aria-controls="pills-facturacion_version" aria-selected="false">Versión de facturación</a>
                 </li>
                                      
             </ul>
         </div>
         <div class="card-body">           
              <div class="tab-content" id="pills-tabContent">
-                    <div class="tab-pane fade show active" id="pills-home" role="tabpanel" aria-labelledby="pills-home-tab">
+                    <div class="tab-pane fade show active" id="pills-home" role="tabpanel" aria-labelledby="pills-home-tab" v-if="verPestañaEstado===1">
                         <div class="card">
                             <div class="card-header d-flex justify-content-between align-items-center">
                                 
@@ -133,7 +139,7 @@
 <!--------------------------------------------------------------------------------------------------------------------------------------------->
 <!--------------------------------------------------------------------------------------------------------------------------------------------->
 <!--------------------------------------------------------------------------------------------------------------------------------------------->
-                    <div class="tab-pane fade" id="pills-profile" role="tabpanel" aria-labelledby="pills-profile-tab">
+                    <div class="tab-pane fade" id="pills-profile" role="tabpanel" aria-labelledby="pills-profile-tab" v-if="verPestañaEstado===2">
 
                         <div class="card">
                             <div class="card-header">
@@ -172,7 +178,13 @@
                                 </div>    
                                
                             </div>
+                        <div class="row">
+                                <div class="form-group col-sm-6">
+                                     <button  v-if="evento_manual_automatico===1" @click="ejecutarScheduler()" type="button" class="btn btn-warning btn-sm btn-block" style="color: white;">Probar sincronización</button>
                     
+                                </div> 
+                        </div>                              
+                           
                                 <table class="table table-bordered table-striped table-sm table-responsive" :hidden="arrayInicio.length<=0">
                                     <thead>
                                         <tr>
@@ -202,7 +214,7 @@
                   
 <!---------------------------------------------------------------------------------------------------------------------------->
 <!--------------------------------------------------------------------------------------------------------------------------------------------->
-                    <div class="tab-pane fade" id="pills-factura" role="tabpanel" aria-labelledby="pills-factura-tab">
+                    <div class="tab-pane fade" id="pills-factura" role="tabpanel" aria-labelledby="pills-factura-tab" v-if="verPestañaEstado===3">
 
                         <div class="card">
                             <div class="card-header">
@@ -246,7 +258,7 @@
                   
 <!---------------------------------------------------------------------------------------------------------------------------->
 <!----------------------------------------------------------SINCRO 1A1----------------------------------------------------------------------------------->
-                    <div class="tab-pane fade" id="pills-sincro1x1" role="tabpanel" aria-labelledby="pills-sincro1x1-tab">
+                    <div class="tab-pane fade" id="pills-sincro1x1" role="tabpanel" aria-labelledby="pills-sincro1x1-tab" v-if="verPestañaEstado===4">
 
                         <div class="card">
                             <div class="card-header">
@@ -341,6 +353,91 @@
                         </div>
                     </div>        
                   </div>
+
+                  <!----------------------------------------------------------CONTINGENCIA----------------------------------------------------------------------------------->
+                    <div class="tab-pane fade" id="pills-activar_conti" role="tabpanel" aria-labelledby="pills-activar_conti-tab" v-if="verPestañaEstado===5">
+
+                      <div class="card">
+                            <div class="card-header">
+                                <span>Contingencia</span>
+                            </div>
+                           <div class="row" style="margin-top: 10px; margin-left: 10px;">
+                                <div class="form-group col-sm-2">
+                                    <span>Tipo: </span> 
+                                </div> 
+                                <div class="form-group col-sm-3">
+                                     <select  class="form-control"  v-model="selectContingencia_v3">
+                                            <option value="3" disabled selected>Seleccionar...</option>
+                                            <option value="2">Automatico</option>
+                                            <option value="1">Manual</option>
+                                            <option value="0">Desactivado</option>
+                                    </select>
+                                 </div>
+                                 <div class="alert alert-primary  col-sm-3" role="alert">
+                                    <span v-show="selectContingencia_v3===0">
+                                       Desactivado.
+                                    </span>
+                                <span v-show="selectContingencia_v3===1">
+                                        Configuración modo manual activo, donde se debe activar o desactivar para facturar normal. 
+                                    </span>
+                                    <span v-show="selectContingencia_v3===2">
+                                        La configuración esta en modo automatico las facturas se iran automaticamente por contingencia.
+                                    </span>
+                                    <span v-show="selectContingencia_v3===3">
+                                        Sin selección.
+                                    </span>
+                                </div>
+                                <div class="form-group col-sm-2">
+                                       <button  type="button" class="btn btn-secondary btn-sm btn-block" v-if="selectContingencia_v3==='3'">Seleccionar</button>
+                                 <button  type="button" @click="modificarContingencia()" class="btn btn-primary btn-sm btn-block" v-else>Seleccionar</button>
+                                </div> 
+                                
+                            </div>        
+
+                        </div>      
+                  </div>
+                  <!----------------------------------------------------------VERSION DE FACTURACION----------------------------------------------------------------------------------->
+                    <div class="tab-pane fade" id="pills-facturacion_version" role="tabpanel" aria-labelledby="pills-facturacion_version-tab" v-if="verPestañaEstado===6">
+
+                      <div class="card">
+                            <div class="card-header">
+                                <span>Versión</span>
+                            </div>
+                           <div class="row" style="margin-top: 10px; margin-left: 10px;">
+                                <div class="form-group col-sm-2">
+                                    <span>Tipo: </span> 
+                                </div> 
+                                <div class="form-group col-sm-3">
+                                     <select  class="form-control"  v-model="selectVersionFacturacion">
+                                            <option value="0" disabled selected>Seleccionar...</option>
+                                            <option value="2">V2</option>
+                                            <option value="3">V3</option>
+                                            
+                                    </select>
+                                 </div>
+                                 <div class="alert alert-primary  col-sm-3" role="alert">
+                                    <span v-show="selectVersionFacturacion===0">
+                                       Desactivado.
+                                    </span>
+                                
+                                    <span v-show="selectVersionFacturacion===2">
+                                        FACTURACIÓN VERSION VERSIÓN 2 ACTIVA.
+                                    </span>
+                                    <span v-show="selectVersionFacturacion===3">
+                                       FACTURACIÓN VERSION VERSIÓN 3 ACTIVA.
+                                    </span>
+                                </div>
+                                <div class="form-group col-sm-2">
+                                       <button  type="button" class="btn btn-secondary btn-sm btn-block" v-if="selectVersionFacturacion==='0'">Seleccionar</button>
+                                 <button  type="button" @click="modificarVersion()" class="btn btn-primary btn-sm btn-block" v-else>Seleccionar</button>
+                                </div> 
+                                
+                            </div>        
+
+                        </div>      
+                  </div>
+
+                  
 <!---------------------------------------------------------------------------------------------------------------------------->
             </div>            
         </div>
@@ -580,16 +677,18 @@ export default {
                 arrayInicio:[],
 
               
-                
+                selectVersionFacturacion:'0',
 
                 selectFacturaMostrar:'0',
-
+selectContingencia_v3:'3',
                 tipoFactura_2:'0',
 
 
                 arrayDetalleSincro:[],
                
                 arraySelectorPrioridad: [{ id: 0, data: "0" },{ id: 1, data: "0" },{ id: 2, data: "0" },{ id: 3, data: "0" }],
+
+                verPestañaEstado:0,
 
         };
     },
@@ -732,9 +831,7 @@ if (data===1) {
         me.arrayListarEmisor_v=[];
         me.selectEmisor_v='0';
 
-    } else {
-       
-    }
+    } 
 }       
     },
 
@@ -848,6 +945,11 @@ if (data===1) {
   }
 });
             },
+
+
+            verPestaña(ver){
+                this.verPestañaEstado=ver;    
+            },    
 
             cerrarOperaciones(data,id,cuis,id_cufd,id_cuis,id_emisor)
             {
@@ -1210,7 +1312,33 @@ if (data===1) {
             }); 
         },   
 
-        
+              
+
+ejecutarScheduler() {
+    let me = this;
+
+    Swal.fire({
+        title: 'Ejecutando proceso...',
+        text: 'Espere mientras se ejecutan las tareas programadas.',
+        allowOutsideClick: false,
+        didOpen: () => {
+            Swal.showLoading();
+        }
+    });
+
+    axios.get('/siat_sincronizacion/ejecutarScheduler')
+        .then(function (response) {
+            Swal.close();
+            me.listar_inicio_v2()
+            // Refrescar la misma página
+       
+        })
+        .catch(function (error) {
+            Swal.fire('Error', 'No se pudo ejecutar el proceso.', 'error');
+        });
+},
+
+
         listarDetalleSincro(){
             let me=this;  
                  var url='/siat_sincronizacion/listarDetalleSincro';                        
@@ -1399,7 +1527,9 @@ if (data===1) {
                 .then(function(response){
                     var respuesta = response.data;
                     me.selectFacturaMostrar=(respuesta[0].tipo_factura).toString();
-                        
+                    me.selectContingencia_v3=(respuesta[0].contingencia); 
+                    me.selectVersionFacturacion=(respuesta[0].version_facturacion); 
+                    
                 })
                 .catch(function(error){
                     error401(error);
@@ -1428,6 +1558,91 @@ if (data===1) {
                        Swal.fire({
     title: "Actualizado!",
     text: "El tipo de factura fue modificado.",
+    icon: "success"
+  }); 
+                    } else {
+                           Swal.fire({
+    title: "Error!",
+    text: respuesta,
+    icon: "error"
+  }); 
+                    }   
+                                 
+                })               
+                .catch(function (error) {                
+               error401(error);              
+            });  
+  }
+  
+});       
+                
+        },
+
+
+        modificarVersion(){
+             let me = this;              
+            Swal.fire({
+  title: "Desea cambiar el tipo de versión de facturacion?",
+  text: "Debe tener cuidado para cambiar la version.",
+  icon: "warning",
+  showCancelButton: true,
+  confirmButtonColor: "#3085d6",
+  cancelButtonColor: "#d33",
+  confirmButtonText: "Si, modificar!"
+}).then((result) => {
+  if (result.isConfirmed) {
+    axios.put("/siat/modificarVersionFacturacionSiatConfiguracion", {             
+                    tipo:parseInt(me.selectVersionFacturacion),                    
+                })
+                .then(function (response) {
+                    me.listarTablaSiatConfiguracion();
+                    let respuesta=response.data;   
+                    if (respuesta==0) {
+                       Swal.fire({
+    title: "Actualizado!",
+    text: "El cambio de versión de facturación.",
+    icon: "success"
+  }); 
+                    } else {
+                           Swal.fire({
+    title: "Error!",
+    text: respuesta,
+    icon: "error"
+  }); 
+                    }   
+                                 
+                })               
+                .catch(function (error) {                
+               error401(error);              
+            });  
+  }
+  
+});     
+        },
+
+           modificarContingencia(){
+            let me = this;  
+            
+            Swal.fire({
+  title: "Desea cambiar el tipo de contingencia?",
+  text: "Debe tener cuidado para facturar.",
+  icon: "warning",
+  showCancelButton: true,
+  confirmButtonColor: "#3085d6",
+  cancelButtonColor: "#d33",
+  confirmButtonText: "Si, modificar!"
+}).then((result) => {
+  if (result.isConfirmed) {
+    axios.put("/siat/modificarContigenciaSiatConfiguracion", {             
+                    tipo:parseInt(me.selectContingencia_v3),                    
+                })
+                .then(function (response) {
+                    me.listarTablaSiatConfiguracion();
+                    let respuesta=response.data;   
+                    if (respuesta==0) {
+                       Swal.fire({
+    title: "Actualizado!",
+    text: "El tipo de factura de contingencia.",
     icon: "success"
   }); 
                     } else {

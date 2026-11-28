@@ -13,13 +13,13 @@ return new class extends Migration
     {
         Schema::create('ven__detalle_ventas', function (Blueprint $table) {
          
-            $table->smallInteger('id_venta');
-            $table->smallInteger('id_detalle_descuento')->default(0);
-            $table->smallInteger('es_lista')->default(0)->comment('0 es para lista por defecto 1 es para lista');
-            $table->smallInteger('id_ges_pre');            
-            $table->smallInteger('id_ingreso');
-            $table->smallInteger('id_producto');
-            $table->smallInteger('id_linea');
+            $table->bigInteger('id_venta');
+            $table->integer('id_detalle_descuento')->default(0);
+            $table->integer('es_lista')->default(0)->comment('0 es para lista por defecto 1 es para lista');
+            $table->integer('id_ges_pre');            
+            $table->integer('id_ingreso');
+            $table->integer('id_producto');
+            $table->integer('id_linea');
             $table->decimal('precio_venta', 11, 2);
             $table->integer('cantidad_venta');
             $table->string('codigo_tienda_almacen',25)->nullable();    

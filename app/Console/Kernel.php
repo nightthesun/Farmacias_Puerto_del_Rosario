@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use App\Models\Siat_Paramatros_sincronizacion;
 use Illuminate\Support\Facades\Storage;
+use App\Helpers\does_sicronizacion1x1_v2;
 use PharData;
 
 class Kernel extends ConsoleKernel
@@ -207,16 +208,66 @@ if ($factura_siat_2==0) {
                     // Aquí ejecutas la lógica de la tarea
               $errores_1="";   
               $error_nivel_1=1;
+
+
+              $cantidad = DB::table('siat__paramatros_sincronizacions')->count();
+
+if ($cantidad >= 100) {
+
+    $idsConservar = DB::table('siat__paramatros_sincronizacions')
+        ->orderBy('id', 'desc')
+        ->limit(50)
+        ->pluck('id');
+
+    DB::table('siat__paramatros_sincronizacions')
+        ->whereNotIn('id', $idsConservar)
+        ->delete();
+}
            
                  foreach ($arraySincro as $key => $value) {                
                  if ($value->estado==1) {
                                
                  switch ($value->id) {                   
                     case 1:
-                        $a=1;
+                         $numero_nuevo=0;
+                  $dataError=0;
+                  $errores_1="";
+                         while($numero_nuevo<=18){
+                             $set = does_sicronizacion1x1_v2::does_sicronizacion1x1_simple($numero_nuevo);
+                             $datos = $set->getData();
+                            $tipo = $datos->tipo;
+                            $error = $datos->error;
+                            $message = $datos->message;
+                            if($tipo==1){
+                            $dataError=1;
+                            $errores_1=$errores_1." [ error ".$error." mensaje: ".$message." ]";
+                            }
+                     
+                           $numero_nuevo++; 
+                         }
+                         if($dataError==1){
+                    $crear=new Siat_Paramatros_sincronizacion();                                
+                    $crear->tipo="automatico";
+                    $crear->estado=2;
+                    $crear->descripcion=$errores_1;                                      
+                    $crear->save();
+                         }else{
+                    $crear=new Siat_Paramatros_sincronizacion();                                
+                    $crear->tipo="automatico";
+                    $crear->estado=1;
+                    $crear->descripcion="Sincronización de sucursales";                                      
+                    $crear->save();
+                         }
+
+                         
+                           
+
+                      /* 
+                      $a=1;
                          foreach ($configuracion as $key => $value2) {                        
                          $intento_2=1;    
-                       while ($intento_2 <= $intentos) {                                           
+                       while ($intento_2 <= $intentos) {         
+
                          $a= $this->sincronizar_m_a($datos_1->tipo_ambiente,$datos_1->token_delegado,
                          $datos_1->cod_sis,$datos_2->nit,$value2->punto_venta,$value2->codigo_siat,$value2->cuis);                         
                         
@@ -232,8 +283,10 @@ if ($factura_siat_2==0) {
                             $errores_1=$errores_1." error al sincronizar en punto de venta: ".$value2->punto_venta." sucursal: ".$value2->codigo_siat;
                         }
                     } 
+                      */  
+                        
                     
-                    sleep($intervalo_seg); 
+                    sleep(1); 
                     break;
                    
                     case 2:
@@ -245,23 +298,43 @@ if ($factura_siat_2==0) {
                     ->first(); 
                          foreach ($configuracion as $key => $value2) { 
                             $intento_2=1;
-                       while ($intento_2 <= $intentos) { 
+                     
                          $a= $this->perdirCufd_all ($value2->punto_venta,$value2->codigo_siat,$value2->cuis,
                          $value2->id,$value2->cufd,$value2->id_cufd,$endPoints->Url,$datos_1->token_delegado,$datos_1->tipo_ambiente,
                          $datos_1->tipo_modalidad,$datos_1->cod_sis,$datos_2->nit);                         
                     
                          if ($a==0) {
                            $intento_2= $intentos+10;
+                            $crear=new Siat_Paramatros_sincronizacion();                                
+                    $crear->tipo="automatico";
+                    $crear->estado=1;
+                    $crear->descripcion="Obtencion de CUFD en la sucursal.".$value2->codigo_siat."punto de venta".$value2->punto_venta;                                      
+                    $crear->save();
                          }else{
-                            sleep($operacion); 
-                            $intento_2++;
-                         }      
-                       }
-                       if($a==1){
+                            $errores_1=$a." error al pedir cufd en punto de venta: ".$value2->punto_venta." sucursal: ".$value2->codigo_siat;
+                          
                             $error_nivel_1=2;
-                            $errores_1=$errores_1." error al pedir cufd en punto de venta: ".$value2->punto_venta." sucursal: ".$value2->codigo_siat;
-                        }
+
+                            $crear=new Siat_Paramatros_sincronizacion();                                
+                    $crear->tipo="automatico";
+                    $crear->estado=2;
+                    $crear->descripcion=$errores_1;                                      
+                    $crear->save();
+                         }      
+                       
+                       
                     } 
+                    if($error_nivel_1==2){                          
+                         
+                             $crear=new Siat_Paramatros_sincronizacion();                                
+                    $crear->tipo="automatico";
+                    $crear->estado=2;
+                    $crear->descripcion=$errores_1;                                      
+                    $crear->save();
+                        }
+
+                          
+
                     sleep($intervalo_seg); 
                     break;
 
@@ -272,23 +345,26 @@ if ($factura_siat_2==0) {
         ->where('id_catalogo', 6)
         ->where('codigo',1)
         ->first();  
-     if ($catalogo_xx==null) {
-        $error_nivel_1=2;
-        $errores_1=$errores_1." no existe datos en la tabla de emision: ";                  
-        break;
-        }           
-                       
-                    $endPoints = DB::table('siat__endpoints as se')    
+        $endPoints = DB::table('siat__endpoints as se')    
         ->select('se.id', 'se.Descripcion', 'se.Url', 'se.Version')
         ->where('se.tipo', intval($datos_1->tipo_ambiente))
         ->where('se.id', 2)
         ->first(); 
 
-                if ($endPoints==null) {
-                        $error_nivel_1=2;
-                        $errores_1=$errores_1." no exite la tabla o el id fue cambiado ya que debe ser el 2 como id pivote: ";
-                    break;
-                }
+     if ($catalogo_xx==null||$endPoints==null) {
+        $error_nivel_1=2;
+        $errores_1=$errores_1." no existe datos en la tabla de emision: ";   
+         $errores_1=$errores_1." no exite la tabla o el id fue cambiado ya que debe ser el 2 como id pivote: ";   
+          $crear=new Siat_Paramatros_sincronizacion();                                
+                    $crear->tipo="automatico";
+                    $crear->estado=2;
+                    $crear->descripcion=$errores_1;                                      
+                    $crear->save();            
+        break;
+        }           
+                 
+               
+
                  $fecha_h=Carbon::today();
               
                  list($hora, $minuto) = explode(':', $horaDB);
@@ -297,17 +373,17 @@ if ($factura_siat_2==0) {
               //  dd($fechaDemo);
                  $fecha_ini=$fecha_h->setTimeFromTimeString($horaDB);              
                 $fecha_fin=$fecha_ini->addHours(22);
-             //   dd($fecha_ini."---".$fecha_fin);
+          //   dd($fecha_ini."---".$fecha_fin);
                 $pasoN=0;
                 $codigoRecepcionEventoSignificativo=0;
               
                         if ($error_nivel_1==1) {
                                foreach ($configuracion as $key => $value) { 
                             $intento_2=1;
-                           $pasoN=3;// cambiar a 1
+                           $pasoN=1;// cambiar a 1<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
                             $fechaI=Carbon::today()->subDay(2)->setTime(0,0,0)->format('Y-m-d\TH:i:s.v');
                            $fechaF = Carbon::today()->setTime(23, 59, 59)->format('Y-m-d\TH:i:s.v');
-    
+                  
   $factura_siat = DB::table('ven__factura_siat')
     ->where('codEstado', '<>', '908')
     ->where('sucursal_siat', $value->codigo_siat)
@@ -318,7 +394,7 @@ if ($factura_siat_2==0) {
     ->where('ambiente', $datos_1->tipo_ambiente)
     ->where('fechaEmision','>=',$fechaI)
     ->where('fechaEmision','<=',$fechaF) 
-    //->whereBetween('fechaEmision', [$fechaI, $fechaF])
+  //  ->whereBetween('fechaEmision', [$fechaI, $fechaF])
     ->select(
         'id',
         'zip_factura',
@@ -328,53 +404,82 @@ if ($factura_siat_2==0) {
         'tipoFacturaDoc',
         'cuf','fechaEmision'
     )
+      ->limit(500)
     ->get();
-
+ 
+    
+       
+       
    
-
         if (count($factura_siat)>0) {
+            $fechaemision_cantidad = DB::table('ven__factura_siat')
+   ->where('codEstado', '<>', '908')
+    ->where('sucursal_siat', $value->codigo_siat)
+    ->where('punto_venta', $value->punto_venta)
+    ->where('estado', 1)
+    ->whereIn('tipo_emision', [2, 4])
+    ->where('modalidad', $datos_1->tipo_modalidad)
+    ->where('ambiente', $datos_1->tipo_ambiente)
+    ->where('fechaEmision','>=',$fechaI)
+    ->where('fechaEmision','<=',$fechaF) 
+    ->selectRaw('
+        MIN(fechaEmision) AS fecha_minima,
+        MAX(fechaEmision) AS fecha_maxima,
+        COUNT(*) AS total_facturas
+    ')
+    ->first();
+  
+    $fecha_minima=$fechaemision_cantidad->fecha_minima;
+    $fecha_maxima = Carbon::parse($fechaemision_cantidad->fecha_maxima)
+    ->addSeconds(20)
+    ->format('Y-m-d\TH:i:s.v');
+    $total_facturas=$fechaemision_cantidad->total_facturas;
+
+             
             $fechaMenor = $factura_siat->min('fechaEmision');
-$fechaMayor = $factura_siat->max('fechaEmision');
+            $fechaMayor = $factura_siat->max('fechaEmision');
 
              $intento_2=1;
              $codigoMotivoEvento=$catalogo_xx->codigo;
   $fechaEnvio="0";
+  $fechaEnvio = Carbon::now('America/La_Paz')->format('Y-m-d\TH:i:s.v');
   $codigoRecepcionEventoSignificativo=0;
   $codigoRecepcionEventoSignificativo_2=0;
+                
         if ($pasoN==1) {
-            while ($intento_2 <= $intentos) { 
-                        
-                        $a=$this->registroEventoSignificativo_f($fechaMayor,$fechaMenor,$codigoMotivoEvento
+       
+                    
+                        $a=$this->registroEventoSignificativo_f($fecha_maxima,$fecha_minima,$codigoMotivoEvento
                         ,$value->id_sucursal,$value->punto_venta,$catalogo_xx->descripcion,$datos_1->tipo_ambiente,$value->id,$datos_1->cod_sis,
                         $value->codigo_siat,$datos_1->token_delegado,$endPoints->Url,$value->cufd,$value->cuis,$datos_2->nit);    
-                   
+               
                         $codigo_registroES=$a['codigo'];
-                        $mensaje_registroES=$a['mensaje'];  
-                                            
+                        $mensaje_registroES=$a['mensaje']; 
+                              
+                       
+                        // 10053200                   
                     // hacer los retornos de a 
                          if ($codigo_registroES==0) {
-                           $intento_2= $intentos+10;
+                           $intento_2= $intentos+10000;
                         
                            $codigoRecepcionEventoSignificativo=$mensaje_registroES;
                            $pasoN=2;
-                            $fechaEnvio = Carbon::now('America/La_Paz')->format('Y-m-d\TH:i:s.v');
-                     
+                  
                          }else{                           
-                            sleep(1);                             
-                            $intento_2++;                                                
+                               $crear=new Siat_Paramatros_sincronizacion();                                
+                    $crear->tipo="automatico";
+                    $crear->estado=2;
+                    $crear->descripcion=$mensaje_registroES;                                      
+                    $crear->save();
+
+                       $error_nivel_1=2;                        
+                            $pasoN=100;     
+                            break;                                            
                          }                    
                              
-                       }
-                  
-                       if($codigo_registroES==1){                  
-                       $error_nivel_1=2;                        
-                            $pasoN=100;                            
-                            $errores_1 = "[ ".$errores_1." error al pedir cufd en punto de venta: "
-    .$value->punto_venta ." sucursal: " .$value->codigo_siat ." Intento Nro: "    .$intento_2
-    ." error_siat: " .$mensaje_registroES ." ]";                       
-                            }  
+                       
         }
-                     
+                  
         if ($pasoN==2) {
             
            
@@ -427,65 +532,73 @@ $archivoBase64 = base64_encode(file_get_contents($rutaGz));
 
 $archivo = $archivoBase64;
 $cantidadFacturas = count($factura_siat);
- while ($intento_2 <= $intentos) { 
+ 
 
                         $a=$this->registroServicioRecepcionPaquete_f($url_s2,$datos_1->token_delegado,$datos_1->tipo_ambiente,$codigoDocumentoSector_2,2,$datos_1->tipo_modalidad
     ,$value->punto_venta,$datos_1->cod_sis,$value->codigo_siat,$value->cufd,$value->cuis,$datos_2->nit,$tipoFacturaDocumento_2,$archivo,$fechaEnvio,
     $hashArchivo,$codigoRecepcionEventoSignificativo,$codigoMotivoEvento,$factura_siat,$cantidadFacturas);                                                
-                  
+          
     $codigo_registroES=$a['codigo'];
                         $mensaje_registroES=$a['mensaje']; 
-                     
+              
                          if ($codigo_registroES==0) {
                             $intento_2= $intentos+10;
                            $codigoRecepcionEventoSignificativo_2=$mensaje_registroES;
                            $pasoN=3;
                         
                          }else{
-                            sleep(1); 
-                            $intento_2++;
-                         }      
-                       }
-                       if($codigo_registroES==1){
-                           $error_nivel_1=2;
+ $error_nivel_1=2;
                            $pasoN=100;
-                            $errores_1="[ ".$errores_1." error en el punto de venta: ".$value->punto_venta." sucursal: ".$value->codigo_siat ." Intento Nro: ".$intento_2." error_siat: ".$mensaje_registroES." ]";
-                         }  
+                            $crear=new Siat_Paramatros_sincronizacion();                                
+                    $crear->tipo="automatico";
+                    $crear->estado=2;
+                    $crear->descripcion=$mensaje_registroES;                                      
+                    $crear->save();
+                    break;
+                         }      
+                     
+                   
         }
-       
-
+      
         if ($pasoN==3) {
            
-            while ($intento_2 <= $intentos) { 
+         
+             
                     $a=$this->validacionRecepcionPaqueteFactura_f($url_s2,$datos_1->token_delegado,$datos_1->tipo_ambiente,$codigoDocumentoSector_2,
     2,$datos_1->tipo_modalidad,$value->punto_venta,$datos_1->cod_sis,$value->codigo_siat,$value->cufd,$value->cuis,$datos_2->nit,
     $tipoFacturaDocumento_2,$codigoRecepcionEventoSignificativo_2,$factura_siat);
-                  
+      
     $codigo_registroES=$a['codigo'];
-                        $mensaje_registroES=$a['mensaje'];                                          
+                        $mensaje_registroES=$a['mensaje']; 
+                                                         
                     // hacer los retornos de a 
                          if ($codigo_registroES==0) {
                            $intento_2= $intentos+10;
                            $codigoRecepcionEventoSignificativo=$mensaje_registroES;
                            $pasoN=4;
-                        
+                         $crear=new Siat_Paramatros_sincronizacion();                                
+                    $crear->tipo="automatico";
+                    $crear->estado=1;
+                    $crear->descripcion=$mensaje_registroES;                                      
+                    $crear->save();
+                       break;
                          }else{
-                            sleep(1); 
-                            $intento_2++;
-                         }      
-                       }
-                       if($codigo_registroES==1){
-                            $error_nivel_1=2;
+                             $error_nivel_1=2;
                             $pasoN=100;
-                            $errores_1="[ ".$errores_1." error en el venta: ".$value->punto_venta." sucursal: ".$value->codigo_siat ." Intento Nro: ".$intento_2." error_siat: ".$mensaje_registroES." ]";
-                        } 
+                             $crear=new Siat_Paramatros_sincronizacion();                                
+                    $crear->tipo="automatico";
+                    $crear->estado=2;
+                    $crear->descripcion=$mensaje_registroES;                                      
+                    $crear->save();
+                    break;
+                         }    
+                 
+                       
+                      
         }
+            
              
-               if($pasoN==100){
-                    $error_nivel_1=2;                         
-                    $errores_1="[ ".$errores_1." error en el siglo  en el punto de venta: ".$value->punto_venta." sucursal: ".$value->codigo_siat ." Intento Nro: ".$intento_2."]";
-                        
-               }
+                 
         }
                        
                     } 
@@ -495,20 +608,24 @@ $cantidadFacturas = count($factura_siat);
                     break;    
                     
                     default:
-                        $error_nivel_1=2;
-                        $errores_1="error de entrada";
+                     
+                        $crear=new Siat_Paramatros_sincronizacion();                                
+                    $crear->tipo="proceso automatico";
+                    $crear->estado=2;
+                    $crear->descripcion="error de entrada proceso no adminitido";                                      
+                    $crear->save();
                      
                         break;
                 }
-            
+      
 //....................................
              //   $gzip = base64_encode(gzencode($errores_1, 9));          
-                   $crear=new Siat_Paramatros_sincronizacion();                                
-                    $crear->tipo="automatico";
-                    $crear->estado=$error_nivel_1;
-                    $crear->descripcion=$errores_1;                  
-                    $crear->save();
-             //   dd("terminoooo");
+              //     $crear=new Siat_Paramatros_sincronizacion();                                
+               //     $crear->tipo="automatico";
+               //     $crear->estado=$error_nivel_1;
+               //     $crear->descripcion=$errores_1;                                      
+               //     $crear->save();
+            Log::info("termino-...."); 
             }
         }  
             });
@@ -672,10 +789,10 @@ $cantidadFacturas = count($factura_siat);
                                 return 0;
                                
                         }else{
-                            return 1;
+                            return $response;
                         }           
                 }else{
-                    return 1;
+                    return $response;
                 }             
                             
         
@@ -2473,13 +2590,14 @@ if ($transaccion && isset($transaccion[0])) {
     ){
 
     try {
-                DB::beginTransaction();
+             
                  
-              $fechaHoraFinEvento = Carbon::parse($fecha_fin)->format('Y-m-d\TH:i:s.v');
-               $fechaHoraInicioEvento = Carbon::parse($fecha_ini)->format('Y-m-d\TH:i:s.v');
+           //   $fechaHoraFinEvento = Carbon::parse($fecha_fin)->format('Y-m-d\TH:i:s.v');
+            //   $fechaHoraInicioEvento = Carbon::parse($fecha_ini)->format('Y-m-d\TH:i:s.v');
             //  $fechaHoraFinEvento= '2026-07-24T04:51:40.748';
             //   $fechaHoraInicioEvento='2026-07-24T03:51:27.399';
-              
+            
+         
 $descripcion=$contingencia_descripcion;
         $cadena_url=$endPointsUrl; 
     
@@ -2519,8 +2637,8 @@ $descripcion=$contingencia_descripcion;
                     <cufdEvento>{$cufdAnterior}</cufdEvento>
                     <cuis>{$cuis}</cuis>
                     <descripcion>{$descripcion}</descripcion>
-                    <fechaHoraFinEvento>{$fechaHoraFinEvento}</fechaHoraFinEvento>
-                    <fechaHoraInicioEvento>{$fechaHoraInicioEvento}</fechaHoraInicioEvento>
+                    <fechaHoraFinEvento>{$fecha_fin}</fechaHoraFinEvento>
+                    <fechaHoraInicioEvento>{$fecha_ini}</fechaHoraInicioEvento>
                     <nit>{$nit}</nit>
                   </SolicitudEventoSignificativo>
                </siat:registroEventoSignificativo>
@@ -2572,19 +2690,18 @@ $descripcion=$contingencia_descripcion;
                 $codigo_1=  html_entity_decode($codigoRecepcionEventoSignificativo[0], ENT_QUOTES, 'UTF-8');
            
 
-                DB::commit();
+             
                 return ['codigo' => 0,'mensaje' => $codigo_1];             
                 }else{
-             DB::commit();
+          
                 return ['codigo' => 1,'mensaje' => $respuesta];
             }
         }else {
-             DB::commit();
+       
             return ['codigo' => 1,'mensaje' => $respuesta];
         }
 
-//-------- 
- DB::commit();
+
 
     } catch (\Throwable $th) {      
             return ['codigo' => 1,'mensaje' => $respuesta];
@@ -2596,7 +2713,7 @@ $descripcion=$contingencia_descripcion;
     ,$codigoPuntoVenta,$codigoSistema,$codigoSucursal,$cufd,$cuis,$nit,$tipoFacturaDocumento,$archivo,$fechaEnvio,
     $hashArchivo,$codigoEvento,$codigoMotivoEvento,$factura,$cantidadFacturas){
         try {
-            DB::beginTransaction();
+     
              $cadena_url=$url_enpoint;
              
          
@@ -2633,7 +2750,7 @@ $descripcion=$contingencia_descripcion;
             </soapenv:Body>
          </soapenv:Envelope>
          EOD;
-         
+     
            $ch = curl_init();
             
                         // Configuración de la solicitud cURL
@@ -2686,17 +2803,17 @@ $descripcion=$contingencia_descripcion;
                                         DB::table('ven__factura_siat')->where('id', $v->id)->update($data_load_2);  
                 }
               $codigoRecepcion=  html_entity_decode($codigoRecepcion[0], ENT_QUOTES, 'UTF-8');
-               DB::commit();
+        
                return ['codigo' => 0,'mensaje' => $codigoRecepcion];  
             }else{
-                 DB::commit();
+            
                 return ['codigo' => 1,'mensaje' => $respuesta];
             }
          }else{
-             DB::commit();
+      
             return ['codigo' => 1,'mensaje' => $respuesta];
          }   
-            DB::commit();
+       
         } catch (\Throwable $th) {
              return ['codigo' => 1,'mensaje' => $th];
            
@@ -2708,7 +2825,7 @@ $descripcion=$contingencia_descripcion;
     $factura
     ){
         try {
-            DB::beginTransaction();
+          
            
             $wsdl = $url_endpoint;
         // Asignación de la URL y API key
@@ -2762,7 +2879,7 @@ $descripcion=$contingencia_descripcion;
                         // Cerrar la sesión de cURL
                         curl_close($ch);
                         if (empty($response)) {
-                        return("Error 2: ".$response);
+                           return ['codigo' => 1,'mensaje' => $response];
                         }
                         // Convertir la respuesta en un objeto SimpleXMLElement
         $xml = simplexml_load_string($response);   
@@ -2784,18 +2901,18 @@ $descripcion=$contingencia_descripcion;
                                         ];                
                                         DB::table('ven__factura_siat')->where('id', $v->id)->update($data_load_2);  
                 }
-                      DB::commit();
+               
                       return ['codigo' => 0,'mensaje' => $respuesta];
                 }else{
-                       DB::commit();
+                     
                 return ['codigo' => 1,'mensaje' => $respuesta];
                 }
           }else{
-               DB::commit();
+            
                 return ['codigo' => 1,'mensaje' => $respuesta];
           }        
 
-            DB::commit();
+         
         } catch (\Throwable $th) {
             return ['codigo' => 1,'mensaje' => $th];
         }

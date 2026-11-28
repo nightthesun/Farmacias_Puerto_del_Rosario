@@ -32,7 +32,9 @@ return new class extends Migration
             $table->timestamps();
             $table->tinyInteger('id_sincro_auto')->nullable()->default(1);
             $table->tinyInteger('tipo_factura')->nullable()->default(1)->comment('1=rollo,2=A4,3=rollo modificado');
-            
+            $table->tinyInteger('contingencia')->nullable()->default(0)->comment('0 desactivado 1 manual 2 automatico');
+        $table->tinyInteger('envio_factura')->nullable()->default(1)->comment('0 error 1 no enviar 2 enviar');
+        $table->tinyInteger('version_facturacion')->nullable()->default(0)->comment('0 sin configuracion 2 version 2,  3 version 3');
         });
     }
 

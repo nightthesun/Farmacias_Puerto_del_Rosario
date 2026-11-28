@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\operacionDosificacion;
+use App\Helpers\facturasSoap;
 use App\Models\Tda_ingresoProducto2;
 use App\Models\Ven_GestorVenta;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -17,6 +18,7 @@ use App\Helpers\CufHelper;
 use Exception;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use RobRichards\XMLSecLibs\XMLSecurityDSig;
 use RobRichards\XMLSecLibs\XMLSecurityKey;
@@ -194,10 +196,9 @@ return [
 
     }
 
-    private function fac__electronica_compra_venta($nitEmisor,$razonSocialEmisor,$municipio,$telefono,$numeroFactura,$cuf,$cufd,$codigoSucursal,$direccion,$codigoPuntoVenta,$fechaEmision,$nombreRazonSocial,$codigoTipoDocumentoIdentidad,$numeroDocumento,$complemento,$codigoCliente,$codigoMetodoPago,$numeroTarjeta,$montoTotal,$montoTotalSujetoIva,$codigoMoneda,$tipoCambio,$montoTotalMoneda,$leyenda,$usuario,$codigoDocumentoSector,$arrayProRecibo,$montoGiftCard,$descuentoAdicional,$codigoExcepcion){
-       // FACTURA COMPRA Y VENTA 
-                $detalles = ''; // Aquí se guardarán todos los detalles
-
+    private function fac__electronica_compra_venta($nitEmisor,$razonSocialEmisor,$municipio,$telefono,$numeroFactura,$cuf,$cufd,$codigoSucursal,$direccion,$codigoPuntoVenta,$fechaEmision,$nombreRazonSocial,$codigoTipoDocumentoIdentidad,$numeroDocumento,$complemento,$codigoCliente,$codigoMetodoPago,$numeroTarjeta,$montoTotal,$montoTotalSujetoIva,$codigoMoneda,$tipoCambio,$montoTotalMoneda,$leyenda,$usuario,$codigoDocumentoSector,$arrayProRecibo,$montoGiftCard,$descuentoAdicional,$codigoExcepcion,$tipo_pago_ejemplo){
+       $detalles = ''; // Aquí se guardarán todos los detalles
+                $sumatoria=0;
 foreach ($arrayProRecibo as $item) {
     // Convertir cantidad a entero
     $cantidad_array = intval($item['cant']);
@@ -209,7 +210,7 @@ foreach ($arrayProRecibo as $item) {
     // Calcular subtotal y luego formatear
     $subTotalCalculado = ($cantidad_array * $precioUnitario) - $montoDescuento;
     $subTotal = number_format($subTotalCalculado, 2, '.', '');
-
+    $sumatoria=$subTotal+$sumatoria;
     $detalles .= '<detalle>
     <actividadEconomica>' . $item['codigoActividad'] . '</actividadEconomica>
     <codigoProductoSin>' . $item['codigoProducto'] . '</codigoProductoSin>
@@ -224,7 +225,29 @@ foreach ($arrayProRecibo as $item) {
     <numeroImei xsi:nil="true"/>        
 </detalle>';
 }
-    $factura = <<<EOD
+//Operaciones	Descripción
+//subTotal=(cantidad × precioUnitario)−montoDescuento
+//montoTotal=Σ(subTotal)−descuentoAdicional	 
+//montoTotalMoneda=montoTotal / tipoCambio	 
+//montoTotalSujetoIva=montoTotal−montoGiftCard	Si metodoPago es con Gift Card
+//montoTotalSujetoIva=montoTotal	Si metodoPago no es con Gift Card
+
+
+$montoTotal=$sumatoria-$descuentoAdicional;
+$montoTotalMoneda=$montoTotal / $tipoCambio;
+
+if((int)$tipo_pago_ejemplo==4){
+
+$montoTotalSujetoIva=$montoTotal-$montoGiftCard; 
+}else{    
+$montoTotalSujetoIva=$montoTotal;
+}
+
+$montoTotalSujetoIva=number_format($montoTotalSujetoIva, 2, '.', '');
+$montoTotalMoneda = number_format($montoTotalMoneda, 2, '.', '');
+$montoTotal = number_format($montoTotal, 2, '.', '');
+
+$factura = <<<EOD
 <facturaElectronicaCompraVenta xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="facturaElectronicaCompraVenta.xsd">
     <cabecera>
         <nitEmisor>{$nitEmisor}</nitEmisor>
@@ -252,22 +275,22 @@ foreach ($arrayProRecibo as $item) {
         <montoTotalMoneda>{$montoTotalMoneda}</montoTotalMoneda>
         <montoGiftCard>{$montoGiftCard}</montoGiftCard>      
         <descuentoAdicional>{$descuentoAdicional}</descuentoAdicional>
-        <codigoExcepcion>{$codigoExcepcion}</codigoExcepcion>
-        <cafc xsi:nil="true"/>       
+        {$codigoExcepcion}
+        <cafc xsi:nil="true"/>        
         <leyenda>{$leyenda}</leyenda>
         <usuario>{$usuario}</usuario>
         <codigoDocumentoSector>{$codigoDocumentoSector}</codigoDocumentoSector>
     </cabecera>
     {$detalles}
-  </facturaElectronicaCompraVenta>
+ </facturaElectronicaCompraVenta>
 EOD;
 
                 return $factura;
     }
 
-    private function fac__computarizada_compra_venta($nitEmisor,$razonSocialEmisor,$municipio,$telefono,$numeroFactura,$cuf,$cufd,$codigoSucursal,$direccion,$codigoPuntoVenta,$fechaEmision,$nombreRazonSocial,$codigoTipoDocumentoIdentidad,$numeroDocumento,$complemento,$codigoCliente,$codigoMetodoPago,$numeroTarjeta,$montoTotal,$montoTotalSujetoIva,$codigoMoneda,$tipoCambio,$montoTotalMoneda,$leyenda,$usuario,$codigoDocumentoSector,$arrayProRecibo,$montoGiftCard,$descuentoAdicional,$codigoExcepcion){
-       $detalles = ''; // Aquí se guardarán todos los detalles
-
+    private function fac__computarizada_compra_venta($nitEmisor,$razonSocialEmisor,$municipio,$telefono,$numeroFactura,$cuf,$cufd,$codigoSucursal,$direccion,$codigoPuntoVenta,$fechaEmision,$nombreRazonSocial,$codigoTipoDocumentoIdentidad,$numeroDocumento,$complemento,$codigoCliente,$codigoMetodoPago,$numeroTarjeta,$montoTotal,$montoTotalSujetoIva,$codigoMoneda,$tipoCambio,$montoTotalMoneda,$leyenda,$usuario,$codigoDocumentoSector,$arrayProRecibo,$montoGiftCard,$descuentoAdicional,$codigoExcepcion,$tipo_pago_ejemplo){
+     $detalles = ''; // Aquí se guardarán todos los detalles
+$sumatoria=0;
 foreach ($arrayProRecibo as $item) {
     // Convertir cantidad a entero
     $cantidad_array = intval($item['cant']);
@@ -279,7 +302,7 @@ foreach ($arrayProRecibo as $item) {
     // Calcular subtotal y luego formatear
     $subTotalCalculado = ($cantidad_array * $precioUnitario) - $montoDescuento;
     $subTotal = number_format($subTotalCalculado, 2, '.', '');
-
+  $sumatoria=$subTotal+$sumatoria;
     $detalles .= '<detalle>
     <actividadEconomica>' . $item['codigoActividad'] . '</actividadEconomica>
     <codigoProductoSin>' . $item['codigoProducto'] . '</codigoProductoSin>
@@ -294,6 +317,26 @@ foreach ($arrayProRecibo as $item) {
     <numeroImei xsi:nil="true"/>        
 </detalle>';
 }
+//Operaciones	Descripción
+//montoTotal=Σ(subTotal)−descuentoAdicional	 
+//montoTotalMoneda=montoTotal / tipoCambio	 
+//montoTotalSujetoIva=montoTotal−montoGiftCard	Si metodoPago es con Gift Card
+//montoTotalSujetoIva=montoTotal	Si metodoPago no es con Gift Card
+//subTotal=(cantidad × precioUnitario)−montoDescuento
+
+$montoTotal=$sumatoria-$descuentoAdicional;
+$montoTotalMoneda=$montoTotal / $tipoCambio;
+
+if((int)$tipo_pago_ejemplo==4){
+
+$montoTotalSujetoIva=$montoTotal-$montoGiftCard; 
+}else{    
+$montoTotalSujetoIva=$montoTotal;
+}
+
+$montoTotalSujetoIva=number_format($montoTotalSujetoIva, 2, '.', '');
+$montoTotalMoneda = number_format($montoTotalMoneda, 2, '.', '');
+$montoTotal = number_format($montoTotal, 2, '.', '');
 $factura = <<<EOD
 <facturaComputarizadaCompraVenta xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="facturaComputarizadaCompraVenta.xsd">
     <cabecera>
@@ -322,7 +365,7 @@ $factura = <<<EOD
         <montoTotalMoneda>{$montoTotalMoneda}</montoTotalMoneda>
         <montoGiftCard>{$montoGiftCard}</montoGiftCard>      
         <descuentoAdicional>{$descuentoAdicional}</descuentoAdicional>
-        <codigoExcepcion>{$codigoExcepcion}</codigoExcepcion>
+        {$codigoExcepcion}
         <cafc xsi:nil="true"/>        
         <leyenda>{$leyenda}</leyenda>
         <usuario>{$usuario}</usuario>
@@ -373,11 +416,46 @@ EOD;
     return 0;
 }
 
+
+
+public function facturaNparaNcasos(Request $request){
+    $n=0;
+    for ($i=0; $i <500 ; $i++) { 
+       $this->ventaFacturaSiat($request);
+      
+    $n++;
+       }
+              
+return "facturacion demo automatica  ". $n;
+}
     public function ventaFacturaSiat(Request $request){
         try {
             DB::beginTransaction();
+              
+            if($request->nom_a_facturar==null || $request->num_documento==null || $request->nom_a_facturar=="" || $request->num_documento==""){
+                return response()->json([ 
+                    'error_msn' => 'nit o razon social estan vacios, operacion no puede continuar, verifique los datos de cliente',
+                    'estado' => 1
+                 ]);
+
+            }
+
+           //4
+          
+                $tipo_pago_ejemplo=(int) $request->tipo_pago_Qr_con_tar;
+
+          
+            if((int) $request->monto_a_pagar<=0&& $tipo_pago_ejemplo!=4){
+                return response()->json([ 
+                            'error_msn' => 'Error monto total no puede ser menor o igual a cero. Para la transacción con descuento debe añadir un producto mas',
+                            'estado' => 1
+                         ]);
+                                              
+            }    
+
 
             $fechaHora = Carbon::now(); // Se usará automáticamente el formato correcto
+        
             $arrayEstado_dosificacion_facctura=$request->arrayEstado_dosificacion_facctura;
             $arrayQuery_siat_=$request->arrayQuery_siat_;
             $arrayProRecibo=$request->arrayProRecibo;
@@ -388,7 +466,9 @@ EOD;
             $tipo_modalidad=$arrayEstado_dosificacion_facctura['tipo_modalidad'];
             $valor_ca=$arrayProRecibo[0]['rubro_siat_2'];
             $fartura_zip=null; 
-          
+
+                
+           
             $tipo_ambiente=$arrayEstado_dosificacion_facctura['tipo_ambiente'];
               
            if($request->num_documento==0 || $request->num_documento==99001 || $request->num_documento== 99002 || $request->num_documento==99003){
@@ -397,14 +477,50 @@ EOD;
                     'estado' => 1
                  ]);  
            } 
+           $endPoints = DB::table('siat__endpoints as se')    
+        ->select('se.id', 'se.Descripcion', 'se.Url', 'se.Version')
+        ->where('se.tipo', intval($tipo_ambiente))
+        ->where('se.id',4)
+        ->first();
 
-            $contigencia=$this->detectarContingencia($tipo_ambiente);
+         if ($endPoints === null) {
+    return response()->json([
+        'error_msn' => 'No existe endpoint de id 4.',
+        'estado' => 1
+    ]);
+}
+$cadena_url = $endPoints->Url;
+$version =$endPoints->Version;
+
+
+ $contingencia_v32 = DB::table('siat__configuracions')         
+        ->where('id',1)
+        ->value('contingencia');
+  $envio_factura_v32 = DB::table('siat__configuracions')         
+        ->where('id',1)
+        ->value('envio_factura');       
+
+if($contingencia_v32==2){
+                $contigencia=$this->detectarContingencia($tipo_ambiente);
 
             if($contigencia==1){
                 $emision_c=2;
             }else{
                $emision_c=1; 
             }
+}else{
+    if($contingencia_v32==1){
+//contigencia director
+$contigencia=1;
+$emision_c=2;
+    }  else{
+       $emision_c=1; 
+       $contigencia=0;
+    }           
+}
+            
+
+            //-------ciclo--------
 
             $user_1 = auth()->user()->id;   
              $user_3 = auth()->user()->user_unique;
@@ -461,62 +577,7 @@ $comunicacion =1;
                  ]);  
                
             }
-           /** 
- * switch ($comunicacion) {
- *               case 0:
-  *                  return "Error con la consulta... contacte al administrador";
-   *             break;
-    *            
-     *           case 1:
-      *              $queryEmision = DB::table('excel__emision')
-       *             ->where('id_catalogo', 1)
-        *            ->where('codigo', 1)
-         *           ->first();
-          *          if (!$queryEmision) {
-           *             return "Error de emisión";
-            *        }                   
-             *   break;
-              *  case 10:
-   *                 //--------------------modulo de facturas si respuestas  o contigencia
-   *                 $queryEmision = DB::table('excel__emision')
-    *                ->where('id_catalogo', 1)
-     *               ->where('codigo', 2)
-      *              ->first();
-       *             if (!$queryEmision) {
-        *                return "Error de emisión";
-         *           }  
-          *      break;    
-           *     default:
-          *        return "Error con la consulta... contacte al administrador";
-            *    break;
-           * }
-           *  $leyenda = DB::table('excel__emision')
-    *->where('id_erp', $valor_ca)
-    *->where('id_catalogo', 11)
-    *->limit(1)
-    *->value('descripcion');
-
-   *   $querytipoSector = DB::table('excel__emision')
-   *         ->where('id_catalogo', 3)
-     *       ->where('codigo', 1)
-    *        ->first();
-     *       if(!$querytipoSector){
-      *          return "Tipo de catalogo no existe";
-      *      } 
-  *  $moneda_siat_x = DB::table('excel__emision')
-   *             ->where('id_catalogo', 9)->where('id_erp', 1)->first();              
-    *        if(!$moneda_siat_x){
-     *           return "no exite configuracion de moneda contacte al administrador";
-      *      }  
-*     $codigoDocumentoSectorQuery = DB::table('excel__emision')
- *   ->where('id_catalogo', 3)
-  *  ->where('codigo', 1)// como es factura compra venta se usa esa 
-   * ->first();
-   * $tipoFacturaDocumento = DB::table('excel__emision')
-*    ->where('id_catalogo', 2)
- *   ->where('codigo', 1)// como es factura compra venta se usa esa 
-  *  ->first();
-*/
+  
            
             $tipoEmision_desc_1="";
             $tipoEmision_cod_1=0;
@@ -555,9 +616,16 @@ $comunicacion =1;
                     $tipoEmision_cod_5=$value->codigo;
                 }
              }
-$leyenda = $tipoEmision_desc_5;
+
+             $leyenda = DB::table('excel__emision')
+    ->where('id_catalogo', 11)
+    ->inRandomOrder()
+    ->value('descripcion');
+
+
+//$leyenda = $tipoEmision_desc_5;
            
-           
+            
             $queryNumeroFactura = DB::table('ven__factura_siat')
             ->orderBy('id', 'desc')->limit(1)->value('numFactura');
             if($queryNumeroFactura){
@@ -567,7 +635,12 @@ $leyenda = $tipoEmision_desc_5;
              }
 
             $nitEmisor = $arrayEstado_dosificacion_facctura['nit'];
-            $razonSocialEmisor=$request->arrayEstado_dosificacion_facctura['emisor_razon_soc'];////<----------------------------------------2 cabecera         
+   
+            $razonSocialEmisor=$request->arrayEstado_dosificacion_facctura['emisor_razon_soc'];////<----------------------------------------2 cabecera      
+            
+            
+            
+
             $municipio=$departamento->nombre;//<----------------------------------------3 cabecera
             $telefono=$arrayEstado_dosificacion_facctura['nro_celular'];//<----------------------------------------4 cabecera
             $numeroFactura = $numero__;//<----------------------------------------5 cabecera
@@ -593,12 +666,7 @@ $leyenda = $tipoEmision_desc_5;
               
             // Crear el cuerpo del mensaje SOAP, sustituyendo los valores con los parámetros correspondientes      
 //    <codigoPuntoVenta>0</codigoPuntoVenta>  <codigoPuntoVenta xsi:nil="true"/>   <complemento xsi:nil="true"/> <numeroTarjeta xsi:nil="true"/>  <montoGiftCard xsi:nil="true"/>
-if ($complemento_siat == null) {
-    $complemento_siat_sis = '<complemento xsi:nil="true"/>';
-} else {
-    $complemento_siat_sis = "<complemento>{$complemento_siat}</complemento>";
-} 
-        $complemento=$complemento_siat_sis;
+
    $codigoCliente=$request->cliente_id;//---- revisar si es null //<----------------------------------------16 cabecera
           $codigoMetodoPago=$request->tipoPago;//<----------------------------------------17 cabecera  
        
@@ -609,6 +677,7 @@ if ($complemento_siat == null) {
                 } else{ 
                     $numeroTarjeta_op = $this->ofuscarTarjeta($request->numeroTarjeta); //<----------------------------------------18 filtrar informacion cabecera
                     if($numeroTarjeta_op==null){
+                   // $numeroTarjeta_sis = '<numeroTarjeta></numeroTarjeta>';
                     $numeroTarjeta_sis='<numeroTarjeta xsi:nil="true"/>'; 
                     }else{
                     $numeroTarjeta_sis="<numeroTarjeta>{$numeroTarjeta_op}</numeroTarjeta>";  
@@ -616,6 +685,7 @@ if ($complemento_siat == null) {
                 }
             }else{
                 $numeroTarjeta_sis='<numeroTarjeta xsi:nil="true"/>';
+              // $numeroTarjeta_sis = '<numeroTarjeta></numeroTarjeta>';
             }  
              
             $hashArchivo=null;
@@ -650,7 +720,7 @@ if($request->gift_value==null||$request->gift_value==""||$request->gift_value=="
             } else {
                 $descuentoAdicional=number_format($request->descuento_a_total, 2, '.', '');
             }
- $codigoExcepcion=0;//<---------------solo cuando Solo cuando se desee autorizar al SIN el registro de una factura emitida a un NIT inválido se debe enviar el valor de uno (1) en el mismo .
+ //<---------------solo cuando Solo cuando se desee autorizar al SIN el registro de una factura emitida a un NIT inválido se debe enviar el valor de uno (1) en el mismo .
         
   
             $endPoints = DB::table('siat__endpoints as se')    
@@ -666,9 +736,24 @@ $codigoSistema=$arrayEstado_dosificacion_facctura['cod_sis'];
 
      $sector_venta=intval($codigoDocumentoSector);
 
-        if ($tipo_modalidad==1) {
-                  $factura___e=$this->fac__electronica_compra_venta($nitEmisor,$razonSocialEmisor,$municipio,$telefono,$numeroFactura,$cuf,$cufd,$codigoSucursal,$direccion,$codigoPuntoVenta,$fechaEmision,$nombreRazonSocial,$codigoTipoDocumentoIdentidad,$numeroDocumento,$complemento,$codigoCliente,$codigoMetodoPago,$numeroTarjeta,$montoTotal,$montoTotalSujetoIva,$codigoMoneda,$tipoCambio,$montoTotalMoneda,$leyenda,$usuario,$codigoDocumentoSector,$arrayProRecibo,$montoGiftCard,$descuentoAdicional,$codigoExcepcion);
-          
+//////////////////////////////ENVIO DE FACTURA//////////////////////////////////////////////
+if($version ==2){
+    $codigoExcepcion ='<codigoExcepcion>0</codigoExcepcion>';
+    if ($complemento_siat == null) {
+    $complemento_siat_sis = '<complemento xsi:nil="true"/>';    
+  
+} else {
+    $complemento_siat_sis = "<complemento>{$complemento_siat}</complemento>";  
+} 
+
+        $complemento=$complemento_siat_sis;
+ if ($tipo_modalidad==1) {
+    $factura___e=$this->fac__electronica_compra_venta($nitEmisor,$razonSocialEmisor,$municipio,$telefono,$numeroFactura,$cuf,$cufd,$codigoSucursal,$direccion,$codigoPuntoVenta,$fechaEmision,$nombreRazonSocial,$codigoTipoDocumentoIdentidad,$numeroDocumento,$complemento,$codigoCliente,$codigoMetodoPago,$numeroTarjeta,$montoTotal,$montoTotalSujetoIva,$codigoMoneda,$tipoCambio,$montoTotalMoneda,$leyenda,$usuario,$codigoDocumentoSector,$arrayProRecibo,$montoGiftCard,$descuentoAdicional,$codigoExcepcion,$tipo_pago_ejemplo);
+     
+                $subTotalNeto =0;
+   $totalPrecioNeto = 0;
+$iva = 0;
+$montoaPagar = 0;
                 $claveEncriptada = $arrayEstado_dosificacion_facctura['password']; //----------------------
                 $firma_f= $this->fac__firma_doc($claveEncriptada,$factura___e);                
               //  return $firma_f;
@@ -699,17 +784,18 @@ if($contigencia == 0) {
  $soap_llamada = $this->enviarFactura_siat(
      $tipo_ambiente, $token_delegado, $codigoDocumentoSector, $tipoEmision,
      $modalidad, $puntoVenta, $codigoSistema, $sucursal,
-     $cufd, $cuis, $nitEmisor, $docFactura, $archivo, $fechaEmision, $hashArchivo
+     $cufd, $cuis, $nitEmisor, $docFactura, $archivo, $fechaEmision, $hashArchivo,$cadena_url
  );
-}
-
-   
-             
+}  
             }else{
 
                 if ($tipo_modalidad==2) {
-                    $factura___c=$this->fac__computarizada_compra_venta($nitEmisor,$razonSocialEmisor,$municipio,$telefono,$numeroFactura,$cuf,$cufd,$codigoSucursal,$direccion,$codigoPuntoVenta,$fechaEmision,$nombreRazonSocial,$codigoTipoDocumentoIdentidad,$numeroDocumento,$complemento,$codigoCliente,$codigoMetodoPago,$numeroTarjeta,$montoTotal,$montoTotalSujetoIva,$codigoMoneda,$tipoCambio,$montoTotalMoneda,$leyenda,$usuario,$codigoDocumentoSector,$arrayProRecibo,$montoGiftCard,$descuentoAdicional,$codigoExcepcion);
-                     
+                    $factura___c=$this->fac__computarizada_compra_venta($nitEmisor,$razonSocialEmisor,$municipio,$telefono,$numeroFactura,$cuf,$cufd,$codigoSucursal,$direccion,$codigoPuntoVenta,$fechaEmision,$nombreRazonSocial,$codigoTipoDocumentoIdentidad,$numeroDocumento,$complemento,$codigoCliente,$codigoMetodoPago,$numeroTarjeta,$montoTotal,$montoTotalSujetoIva,$codigoMoneda,$tipoCambio,$montoTotalMoneda,$leyenda,$usuario,$codigoDocumentoSector,$arrayProRecibo,$montoGiftCard,$descuentoAdicional,$codigoExcepcion,$tipo_pago_ejemplo);
+             $subTotalNeto =0;
+   $totalPrecioNeto = 0;
+$iva = 0;
+$montoaPagar = 0;
+//$montoTotalMoneda = $data['montoTotalMoneda'];
                     // 13. GZIP + Base64
  $gzipped = gzencode($factura___c);
  $archivo = base64_encode($gzipped);
@@ -717,11 +803,13 @@ if($contigencia == 0) {
  // 14. Calcular el HASH SHA256
  $hashArchivo = hash('sha256', $gzipped);
  if($contigencia == 0) {
+   
                 $soap_llamada = $this->enviarFactura_siat(
      $tipo_ambiente, $token_delegado, $codigoDocumentoSector, $tipoEmision,
      $modalidad, $puntoVenta, $codigoSistema, $sucursal,
-     $cufd, $cuis, $nitEmisor, $docFactura, $archivo, $fechaEmision, $hashArchivo
+     $cufd, $cuis, $nitEmisor, $docFactura, $archivo, $fechaEmision, $hashArchivo,$cadena_url 
  );
+
  }
                     // 15. Enviar al SIAT
  
@@ -734,21 +822,112 @@ if($contigencia == 0) {
                 
                 }
 
-            }
-  
-   //return $soap_llamada; 
-      
-        //    $montoTotalSujetoIva_real=$request->importe_fiscal;
-        //    $montoTotal_real=$request->monto_a_pagar;
-        //    $montoTotalMoneda_real=$request->monto_a_pagar;   
-        //    $docFacturaDescrip=$tipoFacturaDocumento->descripcion;
+            }  
+}else{
+    if($version == 3){
+        $codigoExcepcion = '<codigoExcepcion xsi:nil="true"/>'; 
+         if ($complemento_siat == null) {    
+   $complemento_siat_sis = "<complemento>0</complemento>";
    
+} else {
+    $complemento_siat_sis = "<complemento>{$complemento_siat}</complemento>";
+} 
 
-          //  $cadena_url=$endPoints[0]->Url;            
-             // Asignación de la URL y API key
-          //  $wsdl = $cadena_url; 
-          //  $apikeyValue = 'TokenApi ' .$token_delegado; // Concatenar correctamente el valor del API key
- $total_venta=$request->total_venta;
+        $complemento=$complemento_siat_sis;
+if ($tipo_modalidad==1) {
+                  $factura___e= facturasSoap::factura_electronica_v3($nitEmisor,$razonSocialEmisor,$municipio,$telefono,$numeroFactura,$cuf,$cufd,$codigoSucursal,$direccion,$codigoPuntoVenta,$fechaEmision,$nombreRazonSocial,$codigoTipoDocumentoIdentidad,$numeroDocumento,$complemento,$codigoCliente,$codigoMetodoPago,$numeroTarjeta,$montoTotal,$montoTotalSujetoIva,$codigoMoneda,$tipoCambio,$montoTotalMoneda,$leyenda,$usuario,$codigoDocumentoSector,$arrayProRecibo,$montoGiftCard,$descuentoAdicional,$codigoExcepcion,$tipo_pago_ejemplo);
+   $data = $factura___e->getData(true);
+$factura = $data['factura'];
+   $subTotalNeto = $data['subTotalNeto'];
+   $totalPrecioNeto = $data['totalPrecioNeto'];
+$iva = $data['iva'];
+$montoaPagar = $data['montoaPagar'];
+$montoTotalMoneda = $data['montoTotalMoneda'];
+
+                $claveEncriptada = $arrayEstado_dosificacion_facctura['password']; //----------------------
+                $firma_f= $this->fac__firma_doc($claveEncriptada,$factura);                
+              //  return $firma_f;
+$hashArchivo = $firma_f['hash'];
+$archivo = $firma_f['archivo'];
+$xmlFirmado_2 = $firma_f['xmlFirmado'];
+
+// Quitar la declaración XML del inicio
+$xmlFirmado_2 = preg_replace(
+    '/^\s*<\?xml[^?]*\?>\s*/',
+    '',
+    $xmlFirmado_2,
+    1
+);
+
+
+// Crear una copia formateada para visualizar
+$dom = new \DOMDocument();
+$dom->preserveWhiteSpace = false;
+$dom->formatOutput = true;
+
+if ($dom->loadXML($xmlFirmado_2)) {
+    $xmlVisualizado = $dom->saveXML();
+}
+
+$fartura_zip=$xmlFirmado_2;
+if($contigencia == 0) {
+                // 15. Enviar al SIAT docFactura
+ $soap_llamada = $this->enviarFactura_siat(
+     $tipo_ambiente, $token_delegado, $codigoDocumentoSector, $tipoEmision,
+     $modalidad, $puntoVenta, $codigoSistema, $sucursal,
+     $cufd, $cuis, $nitEmisor, $docFactura, $archivo, $fechaEmision, $hashArchivo,$cadena_url
+ );
+
+}  
+            }else{
+
+                if ($tipo_modalidad==2) {
+                  $factura___c = facturasSoap::factura_computacion_v3($nitEmisor,$razonSocialEmisor,$municipio,$telefono,$numeroFactura,$cuf,$cufd,$codigoSucursal,$direccion,$codigoPuntoVenta,$fechaEmision,$nombreRazonSocial,$codigoTipoDocumentoIdentidad,$numeroDocumento,$complemento,$codigoCliente,$codigoMetodoPago,$numeroTarjeta,$montoTotal,$montoTotalSujetoIva,$codigoMoneda,$tipoCambio,$montoTotalMoneda,$leyenda,$usuario,$codigoDocumentoSector,$arrayProRecibo,$montoGiftCard,$descuentoAdicional,$codigoExcepcion);
+    $data = $factura___c->getData(true);
+$factura = $data['factura'];
+   $subTotalNeto = $data['subTotalNeto'];
+   $totalPrecioNeto = $data['totalPrecioNeto'];
+$iva = $data['iva'];
+$montoaPagar = $data['montoaPagar'];
+$montoTotalMoneda = $data['montoTotalMoneda'];
+                    // 13. GZIP + Base64
+ $gzipped = gzencode($data);
+ $archivo = base64_encode($gzipped);
+ $fartura_zip=$data;
+ // 14. Calcular el HASH SHA256
+ $hashArchivo = hash('sha256', $gzipped);
+ if($contigencia == 0) {
+   
+                $soap_llamada = $this->enviarFactura_siat(
+     $tipo_ambiente, $token_delegado, $codigoDocumentoSector, $tipoEmision,
+     $modalidad, $puntoVenta, $codigoSistema, $sucursal,
+     $cufd, $cuis, $nitEmisor, $docFactura, $archivo, $fechaEmision, $hashArchivo,$cadena_url 
+ );
+
+ }
+                    // 15. Enviar al SIAT
+ 
+                }else{
+                     return response()->json([ 
+                    'error_msn' => 'Error de tipo de modalidad',
+                    'estado' => 1
+                 ]); 
+                     DB::commit();
+                
+                }
+
+            } 
+    }else{
+         return response()->json([ 
+                    'error_msn' => 'Solo esta configurado para la version  2 y 3',
+                    'estado' => 1
+                 ]); 
+    }
+}
+
+       
+   
+            $total_venta=$request->total_venta;
             $efectivo_venta=$request->efectivo_venta;
             $cambio_venta=$request->cambio_venta;
             $descuento_venta=$request->descuento_venta;
@@ -756,15 +935,18 @@ if($contigencia == 0) {
             $dato_tipo=intval($request->TipoComprobate);
             $codigo_tienda_almacen_0=$request->codigo_tienda_almacen_0;
             $id_lista_v2=$request->id_lista_v2;
-            
+
+          
         
   
-        $cliente_id = DB::table('dir__clientes')
+        $dir__clientes = DB::table('dir__clientes')
         ->where('id', $codigoCliente)    
         ->first();
-        $refff=$cliente_id->telefono;
+        $refff=$dir__clientes->telefono;
+        $correo_v2=$dir__clientes->correo;
      
-       
+
+
     if ($refff==null) {
         $numero_referencia="000";
     }else{
@@ -827,13 +1009,11 @@ $soap_llamada = (string) $soap_llamada;
            $insertarVenta_v= $this->insertarVenta($codigoCliente,$total_venta,$efectivo_venta,$cambio_venta,$descuento_venta,$total_sin_des,$dato_tipo,
            $codigo_tienda_almacen_0,$id_lista_v2,$numero_referencia,$numeroDocumento,$nombreRazonSocial,$estado_dosificacion_facctura,$id_apertura_cierre,$tipo_venta,
     $monto_vale,$monto_apagar,$codigoMoneda,$arrayDescuentoOperacion,$arrayDesatlleVenta,$request->numeroTarjeta,$cadenaOtros,$tipoBanco,$id_cufd,$id_cuis
-    ,$cuf,$id_credenciales,$sucursal_siat,$punto_venta,$direccion,$municipio, $numeroFactura, $fechaEmision, $soap_llamada, $tipoEmision_cod_5,$codigoRecepcion, $codigoEstado, $codigoDescripcion,$contigencia,$sector_venta,$fartura_zip,$tipoEmision,$modalidad,$docFactura,$tipo_ambiente,1,$hashArchivo, $archivo);     
-        
+    ,$cuf,$id_credenciales,$sucursal_siat,$punto_venta,$direccion,$municipio, $numeroFactura, $fechaEmision, $soap_llamada, $tipoEmision_cod_5,$codigoRecepcion, $codigoEstado, $codigoDescripcion,$contigencia,$sector_venta,$fartura_zip,$tipoEmision,$modalidad,$docFactura,$tipo_ambiente,1,$hashArchivo, $archivo,
+    $version,$subTotalNeto,$totalPrecioNeto,$iva,$montoaPagar,$montoTotalMoneda);     
+       
     
-     $data_22 = $insertarVenta_v->getData(true); 
-
-             
-
+    $data_22 = $insertarVenta_v->getData(true);
     if($data_22['data_1']==0){
          DB::commit();
            $nombre_negocio =   strtoupper($departamento->razon_social);
@@ -843,8 +1023,14 @@ $soap_llamada = (string) $soap_llamada;
           $nom_a_facturar =   strtoupper($nombreRazonSocial); 
            $descuento_final_2= $data_22['descuento_final_2'];
           // $num_auto=$arrayQuery_siat_['codigo_control_cufd'];
-          $num_auto=$cuf;         
-          $total_literal = converso_numero_a_texto::convertirNumeroATexto($total_venta);
+          $num_auto=$cuf;  
+          if($version ==2){
+             $total_venta=$total_venta-$montoGiftCard;   
+             $total_literal = converso_numero_a_texto::convertirNumeroATexto($total_venta);
+          }       
+            if($version ==3){
+             $total_literal = converso_numero_a_texto::convertirNumeroATexto($montoaPagar);
+          }   
                 
         $texto = $tipoEmision_desc_2;
         $resultado = str_replace("FACTURA", "", strtoupper($texto));
@@ -864,6 +1050,8 @@ $url = str_replace(
         }else{
             $cadena_2=$texto_2;
         }
+
+
 
           return response()->json([ 
                     'error_msn' => 'venta exitosa',
@@ -920,7 +1108,15 @@ $url = str_replace(
         'url_qr'=>$url,
         'moneda'=>$moneda,
         'tipoFactura_22'=>$tipoFactura_22,
-
+'subTotalNeto' => $subTotalNeto,
+'totalPrecioNeto' => $totalPrecioNeto,
+'iva' => $iva,
+'montoaPagar' => $montoaPagar,
+'montoTotalMoneda' => $montoTotalMoneda,
+'version' => $version,
+'envio_factura_v32' => $envio_factura_v32,
+'correo_v2'=>$correo_v2,
+'fartura_zip'=>$fartura_zip,
                  ]); 
        
     } else{
@@ -963,7 +1159,8 @@ $soap_llamada="sin datos";
    $insertarVenta_v= $this->insertarVenta($codigoCliente,$total_venta,$efectivo_venta,$cambio_venta,$descuento_venta,$total_sin_des,$dato_tipo,
            $codigo_tienda_almacen_0,$id_lista_v2,$numero_referencia,$numeroDocumento,$nombreRazonSocial,$estado_dosificacion_facctura,$id_apertura_cierre,$tipo_venta,
     $monto_vale,$monto_apagar,$codigoMoneda,$arrayDescuentoOperacion,$arrayDesatlleVenta,$request->numeroTarjeta,$cadenaOtros,$tipoBanco,$id_cufd,$id_cuis
-    ,$cuf,$id_credenciales,$sucursal_siat,$punto_venta,$direccion,$municipio, $numeroFactura, $fechaEmision, $soap_llamada, $tipoEmision_cod_5,$codigoRecepcion, $codigoEstado, $codigoDescripcion,$contigencia,$sector_venta,$fartura_zip,$tipoEmision,$modalidad,$docFactura,$tipo_ambiente,0,$hashArchivo, $archivo);    
+    ,$cuf,$id_credenciales,$sucursal_siat,$punto_venta,$direccion,$municipio, $numeroFactura, $fechaEmision, $soap_llamada, $tipoEmision_cod_5,$codigoRecepcion, $codigoEstado, $codigoDescripcion,$contigencia,$sector_venta,$fartura_zip,$tipoEmision,$modalidad,$docFactura,$tipo_ambiente,0,$hashArchivo, $archivo,
+    $version,$subTotalNeto,$totalPrecioNeto,$iva,$montoaPagar,$montoTotalMoneda);    
     $data_22 = $insertarVenta_v->getData(true);
 
     if($data_22['data_1']==0){
@@ -1358,7 +1555,10 @@ $nombre_empresa = strtoupper($nombre_e);
         $user_2 = auth()->user()->name;
         //dd(session()->all());
          $user_3 = auth()->user()->user_unique;
-    
+     $valorCAmbio = DB::table('adm__config_erp')->where('id',1)->value('tipo_cambio');
+        if($valorCAmbio==null){
+           $valorCAmbio=1;     
+        }
     if ($user_3 != 0 ) {   
             $idsuc=1;
         }else{
@@ -1403,7 +1603,7 @@ $nombre_empresa = strtoupper($nombre_e);
             })
             ->select(
                 'gpv.id as id',
-                'gpv.precio_lista_gespreventa',
+             DB::raw('ROUND(gpv.precio_lista_gespreventa * '.$valorCAmbio.', 2) as precio_lista_gespreventa'),
                 'gpv.precio_venta_gespreventa',
                 'gpv.cantidad_envase_gespreventa',
                 'gpv.costo_compra_gespreventa',
@@ -1494,7 +1694,7 @@ $nombre_empresa = strtoupper($nombre_e);
    
             ->select(
                 'gpv.id as id',
-                'gpv.precio_lista_gespreventa',
+             DB::raw('gpv.precio_lista_gespreventa * '.$valorCAmbio.' as precio_lista_gespreventa'),
                 'gpv.precio_venta_gespreventa',
                 'gpv.cantidad_envase_gespreventa',
                 'gpv.costo_compra_gespreventa',
@@ -1568,6 +1768,12 @@ $nombre_empresa = strtoupper($nombre_e);
         
         $user_1 = auth()->user()->id;
         $user_2 = auth()->user()->name;
+
+        $valorCAmbio = DB::table('adm__config_erp')->where('id',1)->value('tipo_cambio');
+        if($valorCAmbio==null){
+           $valorCAmbio=1;     
+        }
+
         $user_rubro = auth()->user()->rubro_x_usuario;
         if($user_rubro==null || $user_rubro==""){
             return "000";
@@ -1621,8 +1827,9 @@ $nombre_empresa = strtoupper($nombre_e);
             })
             ->select(
                 'gpv.id as id',
-                'gpv.precio_lista_gespreventa',
-                'gpv.precio_venta_gespreventa',
+           
+              DB::raw('ROUND(gpv.precio_lista_gespreventa * '.$valorCAmbio.', 2) as precio_lista_gespreventa'),
+                'gpv.precio_venta_gespreventa ',
                 'gpv.cantidad_envase_gespreventa',
                 'gpv.costo_compra_gespreventa',
                 'gpv.margen_20p_gespreventa',
@@ -1719,7 +1926,7 @@ $nombre_empresa = strtoupper($nombre_e);
    
             ->select(
                 'gpv.id as id',
-                'gpv.precio_lista_gespreventa',
+              DB::raw('ROUND(gpv.precio_lista_gespreventa * '.$valorCAmbio.', 2) as precio_lista_gespreventa'),
                 'gpv.precio_venta_gespreventa',
                 'gpv.cantidad_envase_gespreventa',
                 'gpv.costo_compra_gespreventa',
@@ -2509,15 +2716,11 @@ $id_caja = $id_caja->id;
     }
 
     private function enviarFactura_siat($codigo_ambiente,$token_delegado,$codigoDocumentoSector,$codigoEmision,$codigoModalidad,$codigoPuntoVenta
-    ,$codigoSistema,$codigoSucursal,$cufd,$cuis,$nit,$tipoFacturaDocumento,$archivo,$fechaEnvio,$hashArchivo){
-        $endPoints = DB::table('siat__endpoints as se')    
-        ->select('se.id', 'se.Descripcion', 'se.Url', 'se.Version')
-        ->where('se.tipo', intval($codigo_ambiente))
-        ->where('se.id',4)
-        ->first(); 
+    ,$codigoSistema,$codigoSucursal,$cufd,$cuis,$nit,$tipoFacturaDocumento,$archivo,$fechaEnvio,$hashArchivo,$cadena_url){
+        
 
 
-        $cadena_url = $endPoints->Url;
+        
               
                         // Asignación de la URL y API key
                         $wsdl = $cadena_url; 
@@ -2549,8 +2752,8 @@ $id_caja = $id_caja->id;
                        </soapenv:Body>
                     </soapenv:Envelope>
                     EOD;
-                               
-                   // return $xmlData;
+                             
+             
                         // Inicializar cURL
                         $ch = curl_init();
             
@@ -2588,7 +2791,8 @@ $id_caja = $id_caja->id;
     private function  insertarVenta($cliente_id,$total_venta,$efectivo_venta,$cambio_venta,$descuento_venta,$total_sin_des,$dato_tipo,$codigo_tienda_almacen_0
     ,$id_lista_v2,$numero_referencia,$num_documento,$nom_a_facturar,$estado_dosificacion_facctura,$id_apertura_cierre,$tipo_venta,
     $monto_vale,$monto_apagar,$moneda,$arrayDescuentoOperacion,$arrayDesatlleVenta,$numeroTarjeta,$cadenaOtros,$tipoBanco,$id_cufd,$id_cuis
-    ,$cuf,$id_credenciales,$sucursal_siat,$punto_venta,$direccion,$municipio, $numFactura, $fechaEmision, $xml, $id_leyenda, $codigoRecepcion,$codigoEstado,$codigoDescripcion,$contigencia,$sector_venta,$fartura_zip,$tipoEmision,$modalidad,$docFactura,$tipo_ambiente,$enviado_2,$hashArchivo, $archivo){
+    ,$cuf,$id_credenciales,$sucursal_siat,$punto_venta,$direccion,$municipio, $numFactura, $fechaEmision, $xml, $id_leyenda, $codigoRecepcion,$codigoEstado,$codigoDescripcion,$contigencia,$sector_venta,$fartura_zip,$tipoEmision,$modalidad,$docFactura,$tipo_ambiente,$enviado_2,$hashArchivo, $archivo,
+    $version,$subTotalNeto,$totalPrecioNeto,$iva,$montoaPagar,$montoTotalMoneda){
     try {
      DB::beginTransaction();
         $user_1 = auth()->user()->id;
@@ -2646,6 +2850,12 @@ $data_recibo = [
     'monto_vale'=>$monto_vale,
     'monto_apagar'=>$monto_apagar,
     'moneda'=>$moneda,
+    'subTotalNeto'=>$subTotalNeto,
+    'totalPrecioNeto'=>$totalPrecioNeto,
+    'iva'=>$iva,
+    'montoaPagar'=>$montoaPagar,
+    'montoTotalMoneda'=>$montoTotalMoneda
+    
    ];     
    $id_recibo = DB::table('ven__recibos')->insertGetId($data_recibo);
            
@@ -2785,7 +2995,8 @@ $data_siat = [
     'ambiente'   => $tipo_ambiente,
     'enviado' => $enviado_2,
     'hashArchivo_siat' => $hashArchivo, 
-    'archivo_siat' => $archivo
+    'archivo_siat' => $archivo,
+    'tipo_version_facturacion' => $version
    ];  
      
   DB::table('ven__factura_siat')->insert($data_siat);
@@ -2801,5 +3012,9 @@ $data_siat = [
         
     }   
    
-  }     
+  }   
+  
+  
+
+
 }

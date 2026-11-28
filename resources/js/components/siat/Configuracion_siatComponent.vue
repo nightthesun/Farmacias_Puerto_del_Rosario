@@ -23,7 +23,9 @@
                 <li class="nav-item">
                     <a class="nav-link" id="pills-gesPrueba-tab" data-toggle="pill" href="#pills-gesPrueba" role="tab" aria-controls="pills-gesPrueba" aria-selected="false" @click="cambioPestañaIn(0,1,1);listarListaSiat(3);listarIndexXML()">Gestor de prueba</a>
                 </li>   
-                            
+                  <li class="nav-item">
+                    <a class="nav-link" id="pills-envioFactura-tab" @click="listarIndexConfiguracion()"  data-toggle="pill" href="#pills-envioFactura" role="tab" aria-controls="pills-envioFactura" aria-selected="false">Envio de factura</a>
+                </li>           
             </ul>
         </div>
         <div class="card-body">           
@@ -563,6 +565,48 @@
 
 </div>
 </div>    
+  <!-----------------------------------------------------------------GESTOR DE PRUEBA ----------------------------------------------------------->
+    
+ <div class="tab-pane fade" id="pills-envioFactura" role="tabpanel" aria-labelledby="pills-envioFactura-tab">
+<div class="card">
+    <div class="card-header">
+      Tipo de envio        
+    </div>
+    <div class="card-body">
+      <div class="modal-body" style="max-height: 60vh; overflow-y: auto;">
+         <div class="row">
+        <div class="form-group col-sm-2">
+            <strong >Envio:</strong>
+        </div> 
+        <div class="form-group col-sm-2">
+            <select class="form-control" v-model="selectEnvioFac">
+                <option value="0" disabled selected>Seleccionar...</option>    
+                <option value="1" >No enviar</option>   
+                <option value="2" >Enviar a correo</option>   
+            </select>
+        </div>
+        <div class="form-group col-sm-3">
+                  <button type="button" :hidden="selectEnvioFac=='0'" style="color: white;" class="btn btn-primary btn-sm btn-block" @click="cambiarTipoEvnvio()">Cambiar tipo de envio</button>                
+        </div> 
+       
+        <div class="form-group col-sm-5">
+         <div class="alert alert-warning" role="alert">
+  <h4 class="alert-heading">TIPO DE ENVIO...</h4>
+  <p v-if="selectEnvioFac==1">El tipo de envio no asignada esta acción no afecta en la facturación ya que no se envia ningun dato</p>
+  <p v-else>Tipo de envio a correo electronico, los cliente podran recibir la información a su correo registrado.</p>
+  <hr>
+  <p class="mb-0" v-if="selectEnvioFac==1">Esta opción hace que no envie los activos al correo o medio.</p>
+  <p class="mb-0" v-else>Si el cliente con tiene correo el correo se enviara al correo asigando para esta parte.</p>
+</div>  
+        </div>                               
+        </div> 
+      </div>
+  
+    </div>
+
+
+</div>
+</div>  
  <!-----------------------------------------------------------------TIPO LEYENDA ----------------------------------------------------------->
              
            
@@ -607,8 +651,8 @@
                                     </div>   
                                     <div class="col-md-2">
                                     <label >Versión:</label>
-                                            <input  v-if="tipoAccion===1" type="text" class="form-control" v-model="version_endpoint">
-                                            <input  v-else type="text" class="form-control" v-model="version_endpoint" disabled>
+                                            <input  v-if="tipoAccion===1" type="number" class="form-control" v-model="version_endpoint">
+                                            <input  v-else type="number" class="form-control" v-model="version_endpoint" >
                                             <span  v-if="version_endpoint==''" class="error">Debe llenar el dato</span> 
                                     </div>     
                                 </div> 
@@ -826,6 +870,8 @@ export default {
             selectModalidadGesPrueba:'0',
             selectPuntoVenPrueba:'3',
             selectEmisionGesPrueba:'0',
+
+            selectEnvioFac:0,
         };
     },
 
@@ -990,6 +1036,34 @@ autoComplentadoSiat(data){
     .catch(function(error){
         error401(error);
     });
+},
+
+
+cambiarTipoEvnvio(){  
+        let me = this;   
+        if(me.selectEnvioFac===null || me.selectEnvioFac==="" ||me.selectEnvioFac==='0'||me.selectEnvioFac===0){
+            me.selectEnvioFac=1;
+        } 
+                axios.put("/siat/hacer_cambiarTipoEnvio", {
+                tipo:me.selectEnvioFac,           
+                })
+                .then(function (response) {
+                    me.listarIndexEndPoint(); 
+                    const respuesta=response.data;  
+                    const error=respuesta.error;
+                    const msn=respuesta.error;
+                    me.listarIndexConfiguracion();
+                    if(error===0){
+                        Swal.fire("Acción","realizada","success",);
+                    }else{
+                           Swal.fire("Error",""+msn,"error",); 
+                    }                
+                    console.log($respuesta);
+                                
+                })               
+                .catch(function (error) {                
+                         
+            });  
 },
 
  listarTablaList_siat() {         
@@ -1417,15 +1491,16 @@ actualizarXML_2(){
         let me = this;    
                 axios.put("/siat/editar_endpoint", {
                 id:me.id_endpoint,
-                endpoint:me.url_endpoint,               
+                endpoint:me.url_endpoint,   
+                versioon:me.version_endpoint,            
                 })
                 .then(function (response) {
                     me.listarIndexEndPoint(); 
                     let respuesta=response.data;                   
-                    if (respuesta.length>0) {
-                        Swal.fire("Error!",""+respuesta,"error",);    
+                    if (respuesta==0) {
+                         Swal.fire("Registro creado!","Correctamente","success",);                           
                     } else {
-                        Swal.fire("Registro creado!","Correctamente","success",);  
+                       Swal.fire("Error!",""+respuesta,"error",);  
                     }
                     me.cerrarModal('regcuenta');
                                 
@@ -1607,6 +1682,7 @@ listarIndexConfiguracion()
                     me.certificado_x509=respuesta.certificado_x509;
                     me.name_firma=respuesta.name;
                     me.path_firma=respuesta.path;
+                    me.selectEnvioFac=respuesta.envio_factura;
                            
                     
                 })

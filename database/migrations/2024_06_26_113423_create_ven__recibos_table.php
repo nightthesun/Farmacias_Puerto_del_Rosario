@@ -14,8 +14,8 @@ return new class extends Migration
         Schema::create('ven__recibos', function (Blueprint $table) {
             $table->id();
             $table->smallInteger('id_sucursal');
-            $table->smallInteger('id_cliente');
-            $table->smallInteger('id_usuario');
+            $table->bigInteger('id_cliente');
+            $table->integer('id_usuario');
             $table->string('nro_comprobante_venta', 200);
             $table->decimal('total_venta', 11, 2);
             $table->decimal('efectivo_venta', 11, 2)->default(0.00);
@@ -38,6 +38,13 @@ return new class extends Migration
             $table->decimal('monto_vale',11,2)->nullable()->default(0.00);
             $table->decimal('monto_apagar',20,2)->nullable()->default(0.00);
             $table->tinyInteger('moneda')->nullable();
+            $table->decimal('monto_vale',11,2)->nullable()->default(0.00);
+$table->decimal('montoTotalMoneda',11,2)->nullable()->default(0.00);
+$table->decimal('montoaPagar',11,2)->nullable()->default(0.00);
+$table->decimal('iva',11,2)->nullable()->default(0.00);
+$table->decimal('totalPrecioNeto',11,2)->nullable()->default(0.00);
+ $table->decimal('totalPrecioNeto',11,2)->nullable()->default(0.00);
+  $table->decimal('subTotalNeto',11,2)->nullable()->default(0.00);
  
         });
     }

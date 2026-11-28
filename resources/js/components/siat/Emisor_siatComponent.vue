@@ -87,8 +87,8 @@
  
      
             <a v-show="i.estado===1" @click="cerrarOperaciones(i.codigo_siat,i.id,i.cuis,i.id_cufd,i.id_cuis,i.id_punto_venta)" class="dropdown-item" href="#"><i style="color: black;" class="fa fa-refresh" aria-hidden="true"></i> Cierre de operaciones en punto de venta (inhabilita el CUIS y el CUFD) </a> 
-   
-<a v-show=" i.estado===1" @click="forzarCuis(i.codigo_siat,i.id,i.id_punto_venta)" class="dropdown-item" href="#"><i style="color: black;"  class="fa fa-key" aria-hidden="true"></i> Forzar CUIS</a> 
+   <a v-show="i.estado===1"  style="color: red;" @click="forzarCerrarOperaciones(i.codigo_siat,i.id,i.cuis,i.id_cufd,i.id_cuis,i.id_punto_venta)" class="dropdown-item" href="#"><i style="color: black;" class="fa fa-refresh" aria-hidden="true"></i>Forzar cierre de operaciones en punto de venta (inhabilita el CUIS y el CUFD) </a> 
+<a v-show=" i.estado===1"  @click="forzarCuis(i.codigo_siat,i.id,i.id_punto_venta)" class="dropdown-item" href="#"><i style="color: black;"  class="fa fa-key" aria-hidden="true"></i> Forzar CUIS</a> 
 
     </div>    
 <a v-if="i.estado===1" @click="desactivarActivarTabla(i.id,i.descripcion,i.id_cuis,0)" class="dropdown-item" href="#"><i style="color: black;" class="fa fa-bell" aria-hidden="true"></i> Desactivar</a>
@@ -738,6 +738,64 @@ insertarCuis(id,cuis,fecha){
             });      
         },
 //---------------------
+
+forzarCerrarOperaciones(codigo_siat,id,cuis,id_cufd,id_cuis,id_emisor)
+            {
+                let me=this;    
+             
+                const swalWithBootstrapButtons = Swal.mixin({
+                customClass: {
+                    confirmButton: 'btn btn-success',
+                    cancelButton: 'btn btn-danger'
+                },
+                buttonsStyling: false
+                })
+
+                swalWithBootstrapButtons.fire({
+                title: '¿Esta seguro de cerrar de forzarla operaciones?',
+                text: 'Conforme normativa vigente el proceso de cierre de operaciones para el Sistema Informático de Facturación podrá realizarse a través de los Servicios Web disponibles y permite realizar el cierre de operaciones de una sucursal o punto de venta, este proceso inhabilita el CUIS y el CUFD vigente, de manera automática no pudiendo realizar la emisión de Facturas Digitales a partir de ese momento.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Si, Solicitar',
+                cancelButtonText: 'No, Solicitar',
+                reverseButtons: true
+                }).then((result) => {
+                if (result.isConfirmed) {
+                    const url='/siat_cuis_cufd/forzar_cerrarOperaciones?emisor='+id_emisor+'&codigo_siat='+codigo_siat+'&nit='+me.nit+'&codigo_ambiente='+me.codigoAmbiente+'&codigo_sistema='+me.codigoSistema+'&modalidad='+me.codigoModalidad+'&token_delegado='+me.token_delegado+"&cuis_end="+2+"&id="+id+"&cuis="+cuis;                        
+                    axios.get(url)
+                    .then(function (response) {
+                        const respuesta = response.data;
+                        const tipo=respuesta.tipo;
+                        const error=respuesta.error;
+                        const message=respuesta.message;
+
+                        if (tipo===1) {
+                            Swal.fire("Error!"+error,""+message,"error",);    
+                        } else {                                        
+                          
+                      Swal.fire("Forzado..!"+error,""+message,"success",);   
+                        }
+               
+                      //  me.listarIndex(1);
+                    }).catch(function (error) {
+                        error401(error);                        
+             
+                    });
+                    
+                    
+                } else if (
+                    /* Read more about handling dismissals below */
+                    result.dismiss === Swal.DismissReason.cancel
+                ) {
+                    /* swalWithBootstrapButtons.fire(
+                    'Cancelado!',
+                    'El Registro no fue Activado',
+                    'error'
+                    ) */
+                }
+                })               
+            },
+
 cerrarOperaciones(codigo_siat,id,cuis,id_cufd,id_cuis,id_emisor)
             {
                 let me=this;    

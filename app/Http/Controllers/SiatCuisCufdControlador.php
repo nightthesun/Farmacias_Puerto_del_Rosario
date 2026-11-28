@@ -100,7 +100,7 @@ class SiatCuisCufdControlador extends Controller
             </soapenv:Body>
         </soapenv:Envelope>
         EOD;
-   
+
         $tiempoEspera = DB::table('siat__configuracions')
         ->where('id', 1)
         ->value('tiempo_espera'); // Obtiene directamente el valor de la columna
@@ -127,7 +127,7 @@ class SiatCuisCufdControlador extends Controller
             // Ejecutar la solicitud y obtener la respuesta
             $response = curl_exec($ch);
 
-          
+
 
             // Verificar si hubo un error en cURL
             if (curl_errno($ch)) {
@@ -704,14 +704,16 @@ if ($xml === false) {
 
    public function get_cierre_fuera_sucursal_XD(Request $request){
     try {
-       
-            if($request->cuis!='null'){
+       /* 
+       if($request->cuis!='null'){
                 return response()->json([
                     'tipo' =>1,
             'error' => '0',
             'message' => 'No debe existir un cuis en la tabla, no se puede realizar el cierre de operaciones',
         ]);
-            }                    
+            }  
+       */
+                              
 
             $endPoints = DB::table('siat__endpoints as se')    
             ->select('se.id', 'se.Descripcion', 'se.Url', 'se.Version')
@@ -898,7 +900,221 @@ $transaccion = (string) $resultado[0]->transaccion;
     }
    }
 
-   public function get_cancelar_operacion(Request $request){
+   
+    public function get_forzar_cancelar_operacion(Request $request){
+        
+    try {
+     
+        $emisores = DB::table('siat__emisors')
+        ->where('id_siat_sucursal', $request->id)
+        ->where('id_punto_venta', '<>', 0)
+        ->where('estado', 1)
+        ->pluck('id');
+          
+       
+        if (count($emisores)>0) {
+            return "error_1";
+        } else {      
+            
+            $FacturacionOperaciones = DB::table('siat__endpoints as se')        
+            ->where('se.tipo', intval($request->codigo_ambiente))
+            ->where('se.id',$request->cuis_end)
+            ->value('Url');   
+            
+              $ObtencionFacturacionOperaciones = DB::table('siat__endpoints as se')        
+            ->where('se.tipo', intval($request->codigo_ambiente))
+            ->where('se.id',3)
+            ->value('Url');  
+
+        $wsdl = $ObtencionFacturacionOperaciones;
+            $apikeyValue = 'TokenApi ' .$request->token_delegado; // Concatenar correctamente el valor del API key
+
+$xmlData = <<<EOD
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:siat="https://siat.impuestos.gob.bo/">
+    <soapenv:Header/>
+    <soapenv:Body>
+        <siat:cuis>
+            <SolicitudCuis>
+                <codigoAmbiente>$request->codigo_ambiente</codigoAmbiente>
+                <codigoModalidad>$request->modalidad</codigoModalidad>
+                <codigoPuntoVenta>$request->emisor</codigoPuntoVenta>
+                <codigoSistema>$request->codigo_sistema</codigoSistema>
+                <codigoSucursal>$request->codigo_siat</codigoSucursal>
+                <nit>$request->nit</nit>
+            </SolicitudCuis>
+        </siat:cuis>
+    </soapenv:Body>
+</soapenv:Envelope>
+EOD;
+
+// Inicializar cURL
+            $ch = curl_init();
+
+            // Configuración de la solicitud cURL
+            curl_setopt($ch, CURLOPT_URL, $wsdl); // Reemplaza con el endpoint correcto
+            curl_setopt($ch, CURLOPT_POST, 1);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 30); // Espera máximo 30 segundos para la respuesta completa
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10); // Espera máximo 10 segundos para conectarse
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $xmlData);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Content-Type: text/xml; charset=utf-8',
+                'SOAPAction: ""', // Si el SOAPAction es requerido, inclúyelo aquí
+                'apikey: ' . $apikeyValue // Incluye la API key con el valor correspondiente
+            ]);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+            // Ejecutar la solicitud y obtener la respuesta
+            $response = curl_exec($ch);
+                           // Verificar si hubo un error en cURL
+            if (curl_errno($ch)) {
+                $cadena_22=curl_error($ch);
+                return "Error: ".$cadena_22;
+               // throw new \Exception(curl_error($ch));
+            }
+            
+                        // Cerrar la sesión de cURL
+                        curl_close($ch);
+            
+                  
+                    $xml = simplexml_load_string($response);
+            
+               
+                  
+                    // Usar XPath para encontrar el nodo <transaccion>    
+                    $transaccion = $xml->xpath('//transaccion');              
+                    if ($transaccion && isset($transaccion[0])) {
+                        if ($transaccion[0]== 'false') {
+                                $codigo_2 = $xml->xpath('//codigo');
+                                $codigo = isset($codigo_2[0])      ? (string)$codigo_2[0]      : null;
+           
+                                $wsdl = $FacturacionOperaciones;
+                                  // Crear el cuerpo del mensaje SOAP, sustituyendo los valores con los parámetros correspondientes
+        //en punto de venta Solo se envía cuando la transacción se realiza utilizando un punto de venta. Caso contrario enviar 0.
+  
+         $xmlData = <<<EOD
+         <soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:siat="https://siat.impuestos.gob.bo/">
+            <soapenv:Header/>
+            <soapenv:Body>
+               <siat:cierreOperacionesSistema>
+                  <SolicitudOperaciones>
+                     <codigoAmbiente>$request->codigo_ambiente</codigoAmbiente>
+                     <codigoModalidad>$request->modalidad</codigoModalidad>
+                     <!--Optional:-->
+                     <codigoPuntoVenta>$request->emisor</codigoPuntoVenta>
+                     <codigoSistema>$request->codigo_sistema</codigoSistema>
+                     <codigoSucursal>$request->codigo_siat</codigoSucursal>
+                     <cuis>$codigo</cuis>
+                     <nit>$request->nit</nit>
+                  </SolicitudOperaciones>
+               </siat:cierreOperacionesSistema>
+            </soapenv:Body>
+         </soapenv:Envelope>
+         EOD;
+      
+         $tiempoEspera = DB::table('siat__configuracions')
+         ->where('id', 1)
+         ->value('tiempo_espera'); // Obtiene directamente el valor de la columna
+         if (is_null($tiempoEspera)) {
+             $tiempoEspera = 30;
+         } 
+            // Inicializar cURL
+            $ch = curl_init();
+
+            // Configuración de la solicitud cURL
+            curl_setopt($ch, CURLOPT_URL, $wsdl); // Reemplaza con el endpoint correcto
+            curl_setopt($ch, CURLOPT_POST, 1);
+            curl_setopt($ch, CURLOPT_TIMEOUT, $tiempoEspera); // Espera máximo 30 segundos para la respuesta completa
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10); // Espera máximo 10 segundos para conectarse
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $xmlData);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Content-Type: text/xml; charset=utf-8',
+                'SOAPAction: ""', // Si el SOAPAction es requerido, inclúyelo aquí
+                'apikey: ' . $apikeyValue // Incluye la API key con el valor correspondiente
+            ]);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+
+            // Ejecutar la solicitud y obtener la respuesta
+            $response = curl_exec($ch);
+             curl_close($ch);         
+                  
+                    $xml = simplexml_load_string($response);            
+               
+                  
+                    // Usar XPath para encontrar el nodo <transaccion>    
+                    $transaccion = $xml->xpath('//transaccion');              
+                    if ($transaccion && isset($transaccion[0])) {
+                        if ($transaccion[0]== 'true') {
+                          return response()->json([
+                                'tipo'=>0,
+                                'error' => 'Forzado...',
+                                'message' => 'Corregido..'
+                            ]);
+                        }else{
+                              return response()->json([
+                                'tipo'=>1,
+                                'error' => 'Error',
+                                'message' => $response
+                            ]);
+                        }
+                    }else{
+                          return response()->json([
+                                'tipo'=>1,
+                                'error' => 'Error',
+                                'message' => $response
+                            ]);
+                    }
+                        }else{
+                              return response()->json([
+                                'tipo'=>1,
+                                'error' => 'Error',
+                                'message' => $response
+                            ]);
+                        }
+                    }else{
+                         return response()->json([
+                                'tipo'=>1,
+                                'error' => 'Error',
+                                'message' => $response
+                            ]);
+                    }    
+
+
+
+       
+            
+            // Verificar si hubo un error en cURL
+            if (curl_errno($ch)) {
+                  return response()->json([
+                                'tipo'=>1,
+                                'error' => 'Error',
+                                'message' => $ch
+                            ]);
+            }                     
+           
+             // Cerrar la sesión de cURL
+             curl_close($ch);
+          
+            return response()->json([
+                                'tipo'=>0,
+                                'error' => 'Corrector',
+                                'message' => 'Corregido'
+                            ]);
+                     
+        }    
+       
+              
+    }  catch (\Exception $e) {
+        // Manejo de excepciones
+           return response()->json([
+            'tipo'=>1,
+            'error' => 'Error en la solicitud SOAP',
+            'message' => $e->getMessage()
+        ]);
+    } 
+   }
+   
+
+    public function get_cancelar_operacion(Request $request){
         
     try {
         
@@ -1053,6 +1269,8 @@ $transaccion = (string) $resultado[0]->transaccion;
         ]);
     } 
    }
+
+  
 
    public function eliminar_operaciones(Request $request){
     try {

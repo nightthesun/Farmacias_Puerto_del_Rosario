@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Siat_Paramatros_sincronizacion;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 
 class SiatParamatrosSincronizacionController extends Controller
@@ -38,5 +39,20 @@ class SiatParamatrosSincronizacionController extends Controller
            return $th;
         }
     }
+
+    public function execute_Scheduler(Request $request)
+{
+    $exitCode = Artisan::call('schedule:run');
+
+    $output = Artisan::output();
+
+    return response()->json([
+        'success' => $exitCode === 0,
+        'mensaje' => 'Scheduler ejecutado correctamente',
+        'resultado' => $output
+    ]);
+}
+
+    
 
 }

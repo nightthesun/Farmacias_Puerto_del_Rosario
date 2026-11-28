@@ -32,7 +32,7 @@ return new class extends Migration
     $table->tinyInteger('qr_in_uso')->default(0)->nullable()->comment('0=desactivado, 1=activado,');
     $table->tinyInteger('tipo_caja')->default(1)->nullable()->comment('0=no tiene, 1=normal, 2=modificado');
     $table->tinyInteger('use_actividad_normal')->default(1)->nullable()->comment(' 1 en uso 0, sin uso  pero cuandoe sta cero usa actividad registrada en siat');
-     
+    $table->decimal('tipo_cambio', 11, 2)->nullable()->default(1);
         });
     }
 

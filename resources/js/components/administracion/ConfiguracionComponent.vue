@@ -18,7 +18,7 @@
                     <a class="nav-link" id="pills-fa-tab" data-toggle="pill" href="#pills-fa" role="tab" aria-controls="pills-fa" aria-selected="false">Tipo de venta</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" id="pills-moneda-tab" data-toggle="pill" href="#pills-moneda" role="tab" aria-controls="pills-moneda" @click="listarTipomoneda()" aria-selected="false">Tipo de moneda</a>
+                    <a class="nav-link" id="pills-moneda-tab" data-toggle="pill" href="#pills-moneda" role="tab" aria-controls="pills-moneda" @click="listarTipomoneda();listar_tipoCambio_v();" aria-selected="false">Tipo de moneda</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link" id="pills-cuenta-tab" data-toggle="pill" href="#pills-cuenta" role="tab" aria-controls="pills-cuenta" @click="listarBanco();listarCuenta();listarUser()" aria-selected="false">Tipo de cuenta</a>
@@ -264,8 +264,27 @@
                                         </div>
                                        
                                      </div>
+                            </div>
+                            <div class="form-group row">
+             
+                                <div class="col-md-6">
+                                    <div>
+ <button type="button" class="btn btn-warning"  @click="tipoMonedaExtrajera(1)" style="color: white;" v-if="tipoDe_cambio==1"> <strong>CAMBIAR A USD</strong></button>
+  <button type="button" class="btn btn-warning"  @click="tipoMonedaExtrajera(2)" style="color: white;" v-else> <strong>CAMBIAR A BOB</strong></button>
+                              
+                                    </div>
+                                   
+                                    <div style="margin-top: 10px;">
+  <div v-if="tipoDe_cambio===1" class="alert alert-primary" role="alert"  >
+                                           TIPO CAMBIO NORMAL {{tipoDe_cambio}}
+                                        </div>
+                                        <div v-else class="alert alert-warning" role="alert">
+                                            TIPO CAMBIO USD {{tipoDe_cambio}}
+                                        </div>
+                                    </div>
+                                  
+                                 </div>
                                
-          
                             </div>
                         </div>
                     </div>
@@ -2144,6 +2163,8 @@ puedeEditar:2,
             encryp_v21:'',
             fromAddress_v21:'',
             fromName_v21:'',
+            
+            tipoDe_cambio:0,
 
 };
     },
@@ -3759,6 +3780,78 @@ listarDistribuidorAutomatico_2() {
             // Agrega aquí la lógica adicional que necesites al cambiar la pestaña
         },
 
+  tipoMonedaExtrajera(data_v){
+            let me=this;
+            const swalWithBootstrapButtons = Swal.mixin({
+                customClass: {
+                    confirmButton: "btn btn-success",
+                    cancelButton: "btn btn-danger",
+                },
+                buttonsStyling: false,
+            });         
+                
+            swalWithBootstrapButtons
+                .fire({
+                    title: "¿Esta Seguro de cambiar el tipo de cambio a USD BOB?",
+                    text: "Cambiar tipo.",
+                    icon: "warning",
+                    showCancelButton: true,
+                    confirmButtonText: "Si, Cambiar",
+                    cancelButtonText: "No, Cancelar",
+                    reverseButtons: true,
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        axios.put("/config_erp_v2/tipoMonedaExtrajera", {
+                    dato: data_v,                
+                   
+                  
+                })
+                .then(function (response) {
+                    console.log(response.data);
+                 //   me.listarCredencial();                 
+                  //  me.estado_cambio_moneda=0;
+                  const respuesta= response.data
+                  const error = respuesta.error;
+                  const cambio = respuesta.usd_bob;
+                  const ufv_bob = respuesta.ufv_bob;
+                  const fuente = respuesta.fuente;
+                  me.listar_tipoCambio_v();
+                  if(error==0){
+                    if(data_v==1){
+                        Swal.fire("Normal","BOB","success",); 
+                        
+                    }else{
+                      Swal.fire(""+fuente,"Tipo de cambio: "+cambio+" UFV: "+ufv_bob,"success",); 
+                    }
+                    Swal.fire(""+fuente,"Tipo de cambio: "+cambio+" UFV: "+ufv_bob,"success",);
+                  }else{
+                    Swal.fire("Error",""+mensaje,"error",);
+                  }
+             
+                })
+               
+                .catch(function (error) {           
+            error401(error);               
+            });
+                      
+                    } else if (
+                        /* Read more about handling dismissals below */
+                       
+                        result.dismiss === Swal.DismissReason.cancel
+                    ) {
+                        me.selectTipoFac=0;
+                        /* swalWithBootstrapButtons.fire(
+                    'Cancelado!',
+                    'El Registro no fue desactivado',
+                    'error'
+                    ) */
+                    }
+                });
+            
+        },
+
+        
+
         cambioDeMoneda(id){
             let me=this;
             const swalWithBootstrapButtons = Swal.mixin({
@@ -3790,6 +3883,7 @@ listarDistribuidorAutomatico_2() {
                   
                 })
                 .then(function (response) {
+                    console.log(response.data);
                     me.listarCredencial();
                     me.nombre_pais=me.pais;
                     me.selectMoneda=0;
@@ -3943,6 +4037,20 @@ listarDistribuidorAutomatico_2() {
             }
         },
 
+
+
+listar_tipoCambio_v(){
+            let me = this;
+            const url = "/config_erp_v2/tipoCambio_v";
+            axios.get(url)
+                .then(function (response) {
+                    me.tipoDe_cambio = response.data;
+
+                })
+                .catch(function (error) {
+                    error401(error);
+                });  
+        },
 
         listarCuenta(){
             let me = this;

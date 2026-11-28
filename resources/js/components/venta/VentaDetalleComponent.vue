@@ -120,8 +120,23 @@
   <button type="button" style="color: white;" class="btn btn-primary dropdown-toggle" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
     <i class="fa fa-bars" aria-hidden="true"></i>
   </button>
-  <div class="dropdown-menu">
-    <div v-if="puedeHacerOpciones_especiales==1">
+
+  <div class="dropdown-menu" v-if="v.tipo_venta_reci_fac=='FACTURA'">
+    <div v-if="v.tipo_version_facturacion===2">
+        <a @click.prevent="reimprimir_v2(v,1)" class="dropdown-item" href="#"><strong><i style="color: black;" class="fa fa-file-pdf-o" aria-hidden="true"></i></strong> Re imprimir factura ticket V2</a>
+        <a @click.prevent="reimprimir_v2(v,2)" class="dropdown-item" href="#"><strong><i style="color: black;" class="fa fa-file-pdf-o" aria-hidden="true"></i></strong> Re imprimir factura plana V2</a>
+     </div>
+    <div v-if="v.tipo_version_facturacion===3">
+        <a @click.prevent="reimprimir_v3(v,1)" class="dropdown-item" href="#"><strong><i style="color: black;" class="fa fa-file-pdf-o" aria-hidden="true"></i></strong> Re imprimir factura ticket V3</a>
+        <a @click.prevent="reimprimir_v3(v,2)" class="dropdown-item" href="#"><strong><i style="color: black;" class="fa fa-file-pdf-o" aria-hidden="true"></i></strong> Re imprimir factura plana V3</a>          
+    </div>
+          <a @click.prevent="abrirModal('ver_detalle_venta',v)"  class="dropdown-item" href="#"><i style="color: black;" class="fa fa-eye" aria-hidden="true"></i> Ver estado</a>  
+          <a v-if="puedeActivar==1&&v.anulado===0" @click.prevent="eliminar(v.id,v.fecha_formateada,v.fecha_mas_tres,v.dosificacion_o_electronica,v.tipo_venta_reci_fac);"  class="dropdown-item" href="#"><i style="color: black;" class="fa fa-trash" aria-hidden="true"></i> Anular venta</a>
+          <a v-else  class="dropdown-item" href="#"><i class="fa fa-trash-o" aria-hidden="true"></i> Venta ya anulada</a>
+         
+  </div>
+     <div class="dropdown-menu" v-else>
+      <div v-if="puedeHacerOpciones_especiales==1">
       <a @click.prevent="abrirModal('recibo_r', v);" class="dropdown-item" href="#"><i style="color: black;" class="fa fa-file-pdf-o" aria-hidden="true"></i> Re imprimir factura ticket</a>
     <a @click.prevent="abrirModal('pdf_plana', v);" class="dropdown-item" href="#"><i style="color: black;" class="fa fa-file-pdf-o" aria-hidden="true"></i> Re imprimir factura plana</a>
     <a @click.prevent="abrirModal('ver_detalle_venta',v)"  class="dropdown-item" href="#"><i style="color: black;" class="fa fa-eye" aria-hidden="true"></i> Ver estado</a>
@@ -130,6 +145,8 @@
          <a v-else  class="dropdown-item" href="#"><i class="fa fa-trash-o" aria-hidden="true"></i> Venta ya anulada</a>
          
      </div>
+
+
 </div>
 <div v-else>
   <button type="button" style="color: white;"  class="btn btn-light">
@@ -512,6 +529,13 @@ import pdfMake from 'pdfmake/build/pdfmake';
 import pdfFonts from 'pdfmake/build/vfs_fonts';
 import { generarPDF_factura_rollo } from "../../services/pdf/factura_siat_rollo"; 
 import { generarPDF_factura_a4 } from "../../services/pdf/factura_siat_4a"; 
+import { generarPDF_factura_rollo_v3 } from "../../services/pdf/factura_siat_rollo_v3";
+import { generarPDF_factura_a4_v3 } from "../../services/pdf/factura_siat_4a_v3";
+
+
+
+//import { generarPDF_factura_a4 } from "../../services/pdf/factura_siat_4a";
+
 import moment from 'moment';
 // Asigna los fonts a pdfmake
 pdfMake.vfs = pdfFonts.pdfMake.vfs;
@@ -1553,7 +1577,8 @@ listarDetalle_producto_x(id,tipo_per_emp) {
                     var respuesta = response.data;
                    
                     me.pagination = respuesta.pagination;
-                    me.arrayVentas = respuesta.ventas_show.data;    
+                    me.arrayVentas = respuesta.ventas_show.data;  
+                    console.log(me.arrayVentas);  
                               
                 })
                 .catch(function (error) {
@@ -1659,6 +1684,233 @@ listarDetalle_producto_x(id,tipo_per_emp) {
           
                 });
         },
+
+
+reimprimir_v2(array, tipo) {
+  console.log("-----------------");
+    console.log(array);
+    console.log("-----------------");
+    console.log(tipo);
+    let me = this;
+    var url = "/detalle_venta_2/listarEstadoFacturaSiat?id=" + array.id;
+
+    // Mostrar pantalla de carga
+    Swal.fire({
+        title: 'Procesando...',
+        text: 'Esperando respuesta del servidor. Por favor, espere.',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => {
+            Swal.showLoading();
+        }
+    });
+
+    axios
+        .get(url)
+        .then(function (response) {
+
+            // Cerrar carga al recibir respuesta
+            Swal.close();
+
+            const respuesta = response.data;
+            const error = respuesta.error;
+            const mensaje = respuesta.mensaje;
+
+            console.log(respuesta);
+
+            if (error == 1) {
+                Swal.fire("Error", " " + mensaje, "error");
+            } else {
+
+                const cambio_venta = respuesta.cambio_venta;
+                const direccionMayusculas = respuesta.direccionMayusculas;
+                const efectivo_venta = Number(respuesta.efectivo_venta);
+                const factura_ = respuesta.factura_;
+                const fecha = respuesta.fecha;
+                const fechaEmision = respuesta.fechaEmision;
+                const hora = respuesta.hora;
+                const iva = respuesta.iva;
+                const leyenda = respuesta.leyenda;
+                const moneda = respuesta.moneda;
+                const montoGiftCard = respuesta.montoGiftCard;
+                const montoaPagar = respuesta.montoaPagar;
+                const nit_2 = respuesta.nit_2;
+                const nom_a_facturar = respuesta.nom_a_facturar;
+                const nombre_empresa = respuesta.nombre_empresa;
+                const nomsucursal = respuesta.nomsucursal;
+                const num_documento = respuesta.num_documento;
+                const numero_factura = respuesta.numero_factura;
+                const numero_referencia = respuesta.numero_referencia;
+                const puntoVenta = respuesta.puntoVenta;
+                const subTotalNeto = respuesta.subTotalNeto;
+                const totalPrecioNeto = respuesta.totalPrecioNeto;
+                const total_literal = respuesta.total_literal;
+                const url_qr = respuesta.url_qr;
+                const array_recibo = respuesta.array_recibo;
+                const credito_fiscal = respuesta.credito_fiscal;
+                const ciudad_su_1 = array.departamento;
+                const num_auto = respuesta.num_auto;
+                const cliente_id = respuesta.cliente_id;
+                const ambiente = respuesta.ambiente;
+
+                const descuento_final_2 = Number(array.descuento_venta);
+
+                console.log(descuento_final_2);
+
+                if (tipo == 1) {
+             var a=   generarPDF_factura_rollo(
+                   direccionMayusculas, nomsucursal, 0, fecha, hora,
+                        num_documento, nom_a_facturar, array_recibo,
+                        array.total_sin_des, array.total_venta,parseFloat(array.total_venta), efectivo_venta, cambio_venta, 0,
+                        numero_referencia, 0, nombre_empresa, 0, num_auto,
+                        0, 0, ciudad_su_1, 0, numero_factura, cliente_id,
+                        descuento_final_2, total_literal, nit_2, 0, 0, 0,
+                        credito_fiscal, leyenda, puntoVenta, url_qr,
+                        ambiente, factura_, montoGiftCard, moneda, 0,
+                        subTotalNeto, totalPrecioNeto, iva, montoaPagar, 0
+                );  
+                  console.log(a);
+                }
+
+                if (tipo == 2) {
+                generarPDF_factura_a4(
+                direccionMayusculas, nomsucursal, 0, fecha, hora,
+                        num_documento, nom_a_facturar, array_recibo,
+                        array.total_sin_des, array.total_venta,parseFloat(array.total_venta), efectivo_venta, cambio_venta, 0,
+                        numero_referencia, 0, nombre_empresa, 0, num_auto,
+                        0, 0, ciudad_su_1, 0, numero_factura, cliente_id,
+                        descuento_final_2, total_literal, nit_2, 0, 0, 0,
+                        credito_fiscal, leyenda, puntoVenta, url_qr,
+                        ambiente, factura_, montoGiftCard, moneda, 0,
+                        subTotalNeto, totalPrecioNeto, iva, montoaPagar, 0
+                    ); 
+                }
+            }
+        })
+        .catch(function (error) {
+
+            // Cerrar carga si ocurre un error
+            Swal.close();
+
+            console.error(error);
+            error401(error);
+        });
+},
+
+
+
+
+
+      
+reimprimir_v3(array, tipo) {
+    console.log(array);
+    console.log(tipo);
+    let me = this;
+    var url = "/detalle_venta_2/listarEstadoFacturaSiat?id=" + array.id;
+
+    // Mostrar pantalla de carga
+    Swal.fire({
+        title: 'Procesando...',
+        text: 'Esperando respuesta del servidor. Por favor, espere.',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        didOpen: () => {
+            Swal.showLoading();
+        }
+    });
+
+    axios
+        .get(url)
+        .then(function (response) {
+
+            // Cerrar carga al recibir respuesta
+            Swal.close();
+
+            const respuesta = response.data;
+            const error = respuesta.error;
+            const mensaje = respuesta.mensaje;
+
+            console.log(respuesta);
+
+            if (error == 1) {
+                Swal.fire("Error", " " + mensaje, "error");
+            } else {
+
+                const cambio_venta = respuesta.cambio_venta;
+                const direccionMayusculas = respuesta.direccionMayusculas;
+                const efectivo_venta = Number(respuesta.efectivo_venta);
+                const factura_ = respuesta.factura_;
+                const fecha = respuesta.fecha;
+                const fechaEmision = respuesta.fechaEmision;
+                const hora = respuesta.hora;
+                const iva = respuesta.iva;
+                const leyenda = respuesta.leyenda;
+                const moneda = respuesta.moneda;
+                const montoGiftCard = respuesta.montoGiftCard;
+                const montoaPagar = respuesta.montoaPagar;
+                const nit_2 = respuesta.nit_2;
+                const nom_a_facturar = respuesta.nom_a_facturar;
+                const nombre_empresa = respuesta.nombre_empresa;
+                const nomsucursal = respuesta.nomsucursal;
+                const num_documento = respuesta.num_documento;
+                const numero_factura = respuesta.numero_factura;
+                const numero_referencia = respuesta.numero_referencia;
+                const puntoVenta = respuesta.puntoVenta;
+                const subTotalNeto = respuesta.subTotalNeto;
+                const totalPrecioNeto = respuesta.totalPrecioNeto;
+                const total_literal = respuesta.total_literal;
+                const url_qr = respuesta.url_qr;
+                const array_recibo = respuesta.array_recibo;
+                const credito_fiscal = respuesta.credito_fiscal;
+                const ciudad_su_1 = array.departamento;
+                const num_auto = respuesta.num_auto;
+                const cliente_id = respuesta.cliente_id;
+                const ambiente = respuesta.ambiente;
+
+                const descuento_final_2 = Number(array.descuento_venta);
+
+                console.log(descuento_final_2);
+
+                if (tipo == 1) {
+
+                    generarPDF_factura_rollo_v3(
+                        direccionMayusculas, nomsucursal, 0, fecha, hora,
+                        num_documento, nom_a_facturar, array_recibo,
+                        0, 0, 0, efectivo_venta, cambio_venta, 0,
+                        numero_referencia, 0, nombre_empresa, 0, num_auto,
+                        0, 0, ciudad_su_1, 0, numero_factura, cliente_id,
+                        descuento_final_2, total_literal, nit_2, 0, 0, 0,
+                        credito_fiscal, leyenda, puntoVenta, url_qr,
+                        ambiente, factura_, montoGiftCard, moneda, 0,
+                        subTotalNeto, totalPrecioNeto, iva, montoaPagar, 0
+                    );
+                }
+
+                if (tipo == 2) {
+
+                    generarPDF_factura_a4_v3(
+                        direccionMayusculas, nomsucursal, 0, fecha, hora,
+                        num_documento, nom_a_facturar, array_recibo,
+                        0, 0, 0, efectivo_venta, cambio_venta, 0,
+                        numero_referencia, 0, nombre_empresa, 0, num_auto,
+                        0, 0, ciudad_su_1, 0, numero_factura, cliente_id,
+                        descuento_final_2, total_literal, nit_2, 0, 0, 0,
+                        credito_fiscal, leyenda, puntoVenta, url_qr,
+                        ambiente, factura_, montoGiftCard, moneda, 0,
+                        subTotalNeto, totalPrecioNeto, iva, montoaPagar, 0
+                    );
+                }
+            }
+        })
+        .catch(function (error) {
+
+            // Cerrar carga si ocurre un error
+            Swal.close();
+
+            console.error(error);
+            error401(error);
+        });
+},
 
         
         cambiarPestana(idPestana) {
@@ -1892,6 +2144,7 @@ listarDetalle_producto_x(id,tipo_per_emp) {
                   me.monto_apagar_1=data.monto_apagar;
                   me.monto_vale_1=data.monto_vale;
                   me.tipo_venta_1="S/N";
+                
 switch (data.tipo_venta) {
   case 1:
   me.tipo_venta_1="EFECTIVO";
@@ -1925,7 +2178,7 @@ switch (data.tipo_venta) {
                 }
 
                 case "recibo_r": {
-                  console.log("==============================");
+                  console.log("==============================1111");
                   console.log(data);
                   let monto_apagar_1=data.monto_apagar;
                   let monto_vale_1=data.monto_vale;

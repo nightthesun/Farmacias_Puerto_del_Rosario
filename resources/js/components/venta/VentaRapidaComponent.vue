@@ -247,20 +247,34 @@
                             <th v-text="parseFloat(descuento_final).toFixed(2) + ' Bs.'" style="text-align:right"></th>
                         </tr>
                         <tr>
-                            <th colspan="6" style="text-align:right">Total:</th>
+                            <th colspan="6" style="text-align:right">Subtotal:</th>
                             <th v-text="parseFloat(tota_del_total).toFixed(2)  + ' Bs.'" style="text-align:right"></th>
                         </tr>
                         <tr>
                             <th colspan="6" style="text-align:right">Monto GiftCard:</th>
-                            <th><input type="number" v-model="gift_value" v-on:focus="selectAll"  :disabled="tipo_gift_===0" @keyup="reset_gift()" style="text-align:right"></th>
+                            <th><input type="number" v-model="gift_value" v-on:focus="selectAll"  :disabled="tipo_gift_===0"  style="text-align:right"></th>
                         </tr>
                         <tr>
-                            <th colspan="6" style="text-align:right">Monto a pagar:</th>
-                            <th v-text="parseFloat(monto_a_pagar).toFixed(2)  + ' Bs.'" style="text-align:right"></th>
+                            <th colspan="6" style="text-align:right">Total precio neto:</th>
+                            <th v-text="parseFloat(totalPrecioNeto).toFixed(2)  + ' Bs.'" style="text-align:right"></th>
                         </tr>
                         <tr>
                             <th colspan="6" style="text-align:right">Importe base crédito fiscal:</th>
                             <th v-text="parseFloat(importe_fiscal).toFixed(2)  + ' Bs.'" style="text-align:right"></th>
+                        </tr>
+                        <tr style="background-color: cadetblue; color: white;">
+                
+
+                            <th colspan="6" style="text-align:right">Acción:</th>
+                            <th style="text-align:right">
+                              <button type="button" class="btn btn-success" style="width: 100%;" @click="calcular_monto_venta()">
+                                Calcular
+                              </button>
+                            </th>
+                        </tr>
+                        <tr style="background-color: cadetblue; color: white; font-size: 20px;">
+                            <th colspan="6" style="text-align:right;">Monto a pagar:</th>
+                            <th v-text="parseFloat(monto_a_pagar).toFixed(2)  + ' Bs.'" style="text-align:right"></th>
                         </tr>
                         <tr>
                             <th colspan="6" style="text-align:right">Efectivo:</th>
@@ -902,6 +916,11 @@ import { generarPDF_recibo } from "../../services/pdf/recibo_2";
 import { generarPDF_factura_a4 } from "../../services/pdf/factura_siat_4a"; 
 import { generarPDF_factura_rollo_2 } from "../../services/pdf/factura_siat_rollo_2"; 
 
+import { generarPDF_factura_rollo_v3 } from "../../services/pdf/factura_siat_rollo_v3";
+import { generarPDF_factura_a4_v3 } from "../../services/pdf/factura_siat_4a_v3";
+import { generarPDF_factura_rollo_2_v3 } from "../../services/pdf/factura_siat_rollo_2_v3"; 
+import { generarPDF_factura_a4_v3_envio } from "../../services/pdf/factura_siat_envio";
+
 // Asigna los fonts a pdfmake
 pdfMake.vfs = pdfFonts.pdfMake.vfs;
 
@@ -1016,6 +1035,7 @@ export default {
      existe_producto:0,
      monto_a_pagar:0,
      importe_fiscal:0,
+     totalPrecioNeto:0,
      tota_del_total:0,
      descuento_final:0,       
      id_descuento_x:0,
@@ -1025,7 +1045,7 @@ export default {
      controlador_venta_id:0,   
      array_ven__detalle_descuentos:[],    
      producto_bandera_1:0,
-
+            version_facturacion:0,
      estado_dosificacion_facctura:0,
      arrayEstado_dosificacion_facctura:[],
      arrayQuery_siat_:[],
@@ -1081,6 +1101,7 @@ export default {
     selectTipoCaja_v2:'0',
     arrayTipoCaja_v2:[],
     tamañoArrayTipoCaja_v2:0,
+    tipoDe_cambio:1,
             
         };
     },
@@ -1864,6 +1885,7 @@ if (tipo_can_valor==='BS') {
             me.contador_cliente=0;  
             me.monto_a_pagar=0;
             me.importe_fiscal=0;
+            me.totalPrecioNeto=0;
             me.tota_del_total=0;
             me.descuento_final=0;      
             me.array_vetasQuery=[]; 
@@ -1884,6 +1906,8 @@ if (tipo_can_valor==='BS') {
             me.tipo_qr_s=0;
             me.tipo_tarjeta=0;
             me.tipo_gift_=0;    
+
+            
 
      //    me.estado_dosificacion_facctura=0;
     // me.arrayEstado_dosificacion_facctura:[],
@@ -2141,8 +2165,9 @@ if (tipo_can_valor==='BS') {
           
 me.tota_del_total = parseFloat((me.sumatotal - Number(me.descuento_final)).toFixed(2));  
 
-me.monto_a_pagar=parseFloat((me.tota_del_total - Number(me.gift_value)).toFixed(2)); 
-me.importe_fiscal=me.monto_a_pagar;
+//me.monto_a_pagar=parseFloat((me.tota_del_total - Number(me.gift_value)).toFixed(2)); 
+//me.totalPrecioNeto=
+//me.importe_fiscal=me.monto_a_pagar;
 
 if(Number(me.efectivo) > 0){
     me.cambio = parseFloat((Number(me.efectivo) - me.tota_del_total).toFixed(2)); 
@@ -2492,10 +2517,7 @@ if(Number(me.efectivo) > 0){
          }
           me.sumatotal=me.sumatotal+subtotal;
 
-          me.tota_del_total=me.sumatotal;
-      
-me.monto_a_pagar=me.tota_del_total-me.gift_value;
-me.importe_fiscal=me.monto_a_pagar;
+         
             // Convertir a un número con dos decimales
             subtotal = parseFloat(subtotal.toFixed(2));
             me.arrayVentas.push({id_contador:me.controlador_venta_id, id: me.selected.id,leyenda: me.selected.leyenda,cantidad:me.numero,precio:me.selected.precio_lista_gespreventa,
@@ -2530,10 +2552,25 @@ me.importe_fiscal=me.monto_a_pagar;
             var descuento=me.descuento_final;
                 
             descuento=sumador_21_des;
-           
+            me.tota_del_total=0;
             me.tota_del_total=me.sumatotal-descuento;
-            me.monto_a_pagar=me.tota_del_total-me.gift_value;
-            me.importe_fiscal=me.monto_a_pagar;
+           //-----11111 TipoComprobate
+           let iva_v3_2=0;
+           if(me.TipoComprobate===2){
+              iva_v3_2=0.13;
+           }else{
+            iva_v3_2=0;
+           }
+           me.totalPrecioNeto= me.tota_del_total-me.gift_value;
+             me.importe_fiscal=me.totalPrecioNeto * iva_v3_2;
+         //   me.tota_del_total=me.sumatotal+me.importe_fiscal;
+       me.monto_a_pagar=me.totalPrecioNeto+importe_fiscal;
+           //  me.tota_del_total=me.sumatotal;
+      
+//me.monto_a_pagar=me.tota_del_total-me.gift_value;
+//me.importe_fiscal=me.monto_a_pagar;
+             
+          
           }
         
             } catch (error) {
@@ -2694,17 +2731,84 @@ me.importe_fiscal=me.monto_a_pagar;
                 else
                     me.cambio=0;
             },
-      reset_gift(){
-        let me=this;
-        if(me.gift_value!=0){
-          me.monto_a_pagar=Number(me.tota_del_total-me.gift_value);
-          me.importe_fiscal=me.monto_a_pagar;
+             
+            calcular_monto_venta(){
+              let me=this;
+              let iva_v3_2=0;
+              if((me.arrayVentas).length<=0){
+              Swal.fire("Error","Debe existir un producto para hacer el calculo","warning",);
+              return
+              }
+
+            if(me.tipo_pago_Qr_con_tar<=0){
+              Swal.fire("Error","Debe seleccionar un tipo de pago","warning",);
+              return
+              }
+
+              if(me.TipoComprobate==0 || me.TipoComprobate=='0'){
+              Swal.fire("Error","Debe seleccionar un tipo de comprobante","warning",);
+              return
+              }
+              
+         
+
+if(Number(me.TipoComprobate)===2){
+    console.log(me.version_facturacion);
+
+    if(me.version_facturacion===2){
+       me.totalPrecioNeto=Number(me.tota_del_total-me.gift_value);          
+          me.importe_fiscal=me.totalPrecioNeto;
+          me.monto_a_pagar=me.totalPrecioNeto; 
+    }
+
+    if(me.version_facturacion===3){
+       me.totalPrecioNeto=Number(me.tota_del_total-me.gift_value);          
+          me.importe_fiscal=me.totalPrecioNeto*0.13;
+          me.monto_a_pagar=me.totalPrecioNeto + me.importe_fiscal; 
+    }
+
+                  
+           }else{            
+    me.totalPrecioNeto=Number(me.tota_del_total-me.gift_value);          
+          me.importe_fiscal=0;
+          me.monto_a_pagar=me.totalPrecioNeto + me.importe_fiscal;
+           }
+
+           
+
+         console.log(me.gift_value+"-----------"+me.TipoComprobate);
+  console.log(me.importe_fiscal+"-----------"+me.monto_a_pagar);
           me.efectivo=0;
           me.cambio=0;
-        }                
-                else{
-                  me.monto_a_pagar=me.tota_del_total;
-                  me.importe_fiscal=me.monto_a_pagar;
+              
+            },
+
+      reset_gift(){
+        let me=this;
+         let iva_v3_2=0;
+
+           if(me.TipoComprobate===2){
+              iva_v3_2=0.13;
+           }else{
+            iva_v3_2=1;
+           }
+
+        if(me.gift_value!=0){
+   
+          me.totalPrecioNeto=Number(me.tota_del_total-me.gift_value);          
+          me.importe_fiscal=me.totalPrecioNeto*iva_v3_2;
+          me.monto_a_pagar=me.monto_a_pagar + me.importe_fiscal;
+
+          me.efectivo=0;
+          me.cambio=0;
+
+        } else{
+         
+                  me.totalPrecioNeto=me.tota_del_total;
+                  me.importe_fiscal=me.totalPrecioNeto*iva_v3_2;
+                  me.monto_a_pagar=me.monto_a_pagar + me.importe_fiscal;
+            
+    
                   me.efectivo=0;
                   me.cambio=0;
                 }                    
@@ -2837,12 +2941,25 @@ me.importe_fiscal=me.monto_a_pagar;
             }
         },
        
-        listarSucursalGet() {
-            let me = this;
-          
+        listarTablaSiatConfiguracion(){
+            let me = this;  
+           const url = "/listarTablaSiatConfiguracion";           
+            axios
+                .get(url)
+                .then(function (response) {
+                    const respuesta = response.data;      
+                    me.version_facturacion=respuesta[0].version_facturacion;             
+                    console.log("=>>>"+respuesta[0].version_facturacion);
+                })
+                .catch(function (error) {
+                    error401(error);
+                });
+        },
+
+         listarSucursalGet() {
+            let me = this;          
            // var url = "/listarSucursalGet";
-           var url = "/gestor_ventas/get_sucusal";
-           
+           var url = "/gestor_ventas/get_sucusal";           
             axios
                 .get(url)
                 .then(function (response) {
@@ -3175,6 +3292,10 @@ me.descuento_1=totalDescuento+me.descuento_final;
           tipoBanco:me.selectBanco_v,
 
           gift_value:me.gift_value,
+       
+totalPrecioNeto:parseFloat(me.totalPrecioNeto).toFixed(2),
+
+
           monto_a_pagar:parseFloat(me.monto_a_pagar).toFixed(2),
           importe_fiscal:parseFloat(me.importe_fiscal).toFixed(2),
           tipo_pago_Qr_con_tar:me.tipo_pago_Qr_con_tar,
@@ -3202,7 +3323,13 @@ me.descuento_1=totalDescuento+me.descuento_final;
           fecha_e_1:me.fecha_e_1,            
           n_ini_facturacion_1:me.n_ini_facturacion_1,     
           n_fin_facturacion_1:me.n_fin_facturacion_1,  
-          n_act_facturacion_1:me.n_act_facturacion_1,                        
+          n_act_facturacion_1:me.n_act_facturacion_1, 
+          
+          
+
+
+
+
         //  arrayEstado_dosificacion_facctura:me.arrayEstado_dosificacion_facctura,    
 
       };
@@ -3551,7 +3678,7 @@ if (!correoRegex.test(me.correo)) {
               bb++;
             }
           }
-          console.log(bb)
+         
           if (bb>0) {
             Swal.fire("Error","No existe el producto homologado","error"); 
             return;
@@ -3631,12 +3758,15 @@ me.descuento_1=totalDescuento+me.descuento_final;
 
   
       // Realizar la solicitud POST con Axios
-      axios.post("/gestor_ventas/ventaFacturaSiat", data)
+     axios.post("/gestor_ventas/ventaFacturaSiat", data)
+  // axios.post("/gestor_ventas/facturaNparaNcasos", data)
+  
           .then(response => {
             let respuesta = response.data;
             me.resetVenta();
               me.listarSucursalGet();
               me.cerrarModal("registrar");
+          
             console.log(respuesta);
             let error_msn=respuesta.error_msn;
             let estado_2=respuesta.estado;
@@ -3690,30 +3820,88 @@ me.descuento_1=totalDescuento+me.descuento_final;
                         const montoGiftCard= respuesta.montoGiftCard;
                         const moneda=respuesta.moneda;
                         const tipoFactura_22=respuesta.tipoFactura_22;
-                         console.log("inicio --");
+
+                        const subTotalNeto = respuesta.subTotalNeto;
+ const totalPrecioNeto = respuesta.totalPrecioNeto;
+const iva = respuesta.iva;
+const montoaPagar = respuesta.montoaPagar;
+ const montoTotalMoneda = respuesta.montoTotalMoneda;
+                     const version = respuesta.version; 
+
+                     const envio_factura_v32=respuesta.envio_factura_v32;
+                     const correo_v2=respuesta.correo_v2;
+    
+                     console.log("///////////////////");
+                     console.log(envio_factura_v32+"-----"+tipoFactura_22+"--------"+version);
+              if(envio_factura_v32===2){
+generarPDF_factura_a4_v3_envio(direccionMayusculas,nomsucursal,nuevoComprobante,fecha,hora,num_documento,nom_a_facturar,array_recibo,
+                      total_sin_des,descuento_venta,total_venta,efectivo_venta,cambio_venta,fechaMas7Dias,numero_referencia,nombreCompleto_1,
+                      nombre_empresa,actividad_economica,num_auto,cod_autorizacion,fecha_e_2,ciudad_su_1,departamento_su_1,numero_factura,cliente_id,
+                      descuento_final_2,total_literal,nit_2,tipo_venta_1,monto_vale_1,monto_apagar_1,credito_fiscal,leyenda,puntoVenta,url_qr,ambiente,factura_,montoGiftCard,moneda,0,subTotalNeto,totalPrecioNeto,iva,montoaPagar,montoTotalMoneda,correo_v2,respuesta.fartura_zip);
+                     
+              }
+
+                     
+
 
                          switch (tipoFactura_22) {
                           case 1:
-                             const res=   generarPDF_factura_rollo(direccionMayusculas,nomsucursal,nuevoComprobante,fecha,hora,num_documento,nom_a_facturar,array_recibo,
+                            if(version===2){
+                               const res=   generarPDF_factura_rollo(direccionMayusculas,nomsucursal,nuevoComprobante,fecha,hora,num_documento,nom_a_facturar,array_recibo,
                       total_sin_des,descuento_venta,total_venta,efectivo_venta,cambio_venta,fechaMas7Dias,numero_referencia,nombreCompleto_1,
                       nombre_empresa,actividad_economica,num_auto,cod_autorizacion,fecha_e_2,ciudad_su_1,departamento_su_1,numero_factura,cliente_id,
-                      descuento_final_2,total_literal,nit_2,tipo_venta_1,monto_vale_1,monto_apagar_1,credito_fiscal,leyenda,puntoVenta,url_qr,ambiente,factura_,montoGiftCard,moneda,0);  
-                      console.log(res);    
+                      descuento_final_2,total_literal,nit_2,tipo_venta_1,monto_vale_1,monto_apagar_1,credito_fiscal,leyenda,puntoVenta,url_qr,ambiente,factura_,montoGiftCard,moneda,0); 
+                              console.log(res);
+                    }
+
+                            if(version===3){
+                    generarPDF_factura_rollo_v3(direccionMayusculas,nomsucursal,nuevoComprobante,fecha,hora,num_documento,nom_a_facturar,array_recibo,
+                      total_sin_des,descuento_venta,total_venta,efectivo_venta,cambio_venta,fechaMas7Dias,numero_referencia,nombreCompleto_1,
+                      nombre_empresa,actividad_economica,num_auto,cod_autorizacion,fecha_e_2,ciudad_su_1,departamento_su_1,numero_factura,cliente_id,
+                      descuento_final_2,total_literal,nit_2,tipo_venta_1,monto_vale_1,monto_apagar_1,credito_fiscal,leyenda,puntoVenta,url_qr,ambiente,factura_,montoGiftCard,moneda,0,subTotalNeto,totalPrecioNeto,iva,montoaPagar,montoTotalMoneda); 
+                            }
+                             
+                    
                       break;
                       case 2:
-                       const res_2= generarPDF_factura_a4(direccionMayusculas,nomsucursal,nuevoComprobante,fecha,hora,num_documento,nom_a_facturar,array_recibo,
+
+                      if(version===2){
+                      const res_2= generarPDF_factura_a4(direccionMayusculas,nomsucursal,nuevoComprobante,fecha,hora,num_documento,nom_a_facturar,array_recibo,
                       total_sin_des,descuento_venta,total_venta,efectivo_venta,cambio_venta,fechaMas7Dias,numero_referencia,nombreCompleto_1,
                       nombre_empresa,actividad_economica,num_auto,cod_autorizacion,fecha_e_2,ciudad_su_1,departamento_su_1,numero_factura,cliente_id,
                       descuento_final_2,total_literal,nit_2,tipo_venta_1,monto_vale_1,monto_apagar_1,credito_fiscal,leyenda,puntoVenta,url_qr,ambiente,factura_,montoGiftCard,moneda,0);
                       console.log(res_2);
+                      }
+
+                      if(version===3){
+                      generarPDF_factura_a4_v3(direccionMayusculas,nomsucursal,nuevoComprobante,fecha,hora,num_documento,nom_a_facturar,array_recibo,
+                      total_sin_des,descuento_venta,total_venta,efectivo_venta,cambio_venta,fechaMas7Dias,numero_referencia,nombreCompleto_1,
+                      nombre_empresa,actividad_economica,num_auto,cod_autorizacion,fecha_e_2,ciudad_su_1,departamento_su_1,numero_factura,cliente_id,
+                      descuento_final_2,total_literal,nit_2,tipo_venta_1,monto_vale_1,monto_apagar_1,credito_fiscal,leyenda,puntoVenta,url_qr,ambiente,factura_,montoGiftCard,moneda,0,subTotalNeto,totalPrecioNeto,iva,montoaPagar,montoTotalMoneda);
+                      
+                      }
+                       
+                       
                       break;
 
                       case 3:
-                        const res_3 = generarPDF_factura_rollo_2(direccionMayusculas,nomsucursal,nuevoComprobante,fecha,hora,num_documento,nom_a_facturar,array_recibo,
+                       
+                      if(version===2){
+                      const res_3 = generarPDF_factura_rollo_2(direccionMayusculas,nomsucursal,nuevoComprobante,fecha,hora,num_documento,nom_a_facturar,array_recibo,
                       total_sin_des,descuento_venta,total_venta,efectivo_venta,cambio_venta,fechaMas7Dias,numero_referencia,nombreCompleto_1,
                       nombre_empresa,actividad_economica,num_auto,cod_autorizacion,fecha_e_2,ciudad_su_1,departamento_su_1,numero_factura,cliente_id,
                       descuento_final_2,total_literal,nit_2,tipo_venta_1,monto_vale_1,monto_apagar_1,credito_fiscal,leyenda,puntoVenta,url_qr,ambiente,factura_,montoGiftCard,moneda,0);
                       console.log(res_3);
+                      }
+
+                      if(version===3){
+                      generarPDF_factura_rollo_2_v3(direccionMayusculas,nomsucursal,nuevoComprobante,fecha,hora,num_documento,nom_a_facturar,array_recibo,
+                      total_sin_des,descuento_venta,total_venta,efectivo_venta,cambio_venta,fechaMas7Dias,numero_referencia,nombreCompleto_1,
+                      nombre_empresa,actividad_economica,num_auto,cod_autorizacion,fecha_e_2,ciudad_su_1,departamento_su_1,numero_factura,cliente_id,
+                      descuento_final_2,total_literal,nit_2,tipo_venta_1,monto_vale_1,monto_apagar_1,credito_fiscal,leyenda,puntoVenta,url_qr,ambiente,factura_,montoGiftCard,moneda,0,subTotalNeto,totalPrecioNeto,iva,montoaPagar,montoTotalMoneda);
+                      
+                      }
+                    
                       break;
                       
                       default:
@@ -3737,7 +3925,9 @@ me.descuento_1=totalDescuento+me.descuento_final;
               break;        
 
               default:
+                console.log("----------------------------");
                 console.log(respuesta);
+                console.log("----------------------------");
                 break;
             }         
             
@@ -3806,10 +3996,10 @@ me.descuento_1=totalDescuento+me.descuento_final;
             me.tipo_gift_=0;
             me.tipo_pago_Qr_con_tar=data;
             me.selectPago_="1";
-            me.gift_value=0;
-            me.monto_a_pagar=me.tota_del_total-me.gift_value;
-            me.importe_fiscal=me.monto_a_pagar;
-            me.efectivo=0;
+           me.gift_value=0;
+           // me.monto_a_pagar=me.tota_del_total-me.gift_value;
+           // me.importe_fiscal=me.monto_a_pagar;
+          me.efectivo=0;
           me.cambio=0;
             break;
           
@@ -3821,8 +4011,8 @@ me.descuento_1=totalDescuento+me.descuento_final;
             me.tipo_gift_=0;
             me.selectPago_="7";  
             me.gift_value=0;
-            me.monto_a_pagar=me.tota_del_total-me.gift_value;
-            me.importe_fiscal=me.monto_a_pagar;
+          //  me.monto_a_pagar=me.tota_del_total-me.gift_value;
+          //  me.importe_fiscal=me.monto_a_pagar;
             me.efectivo=0;
           me.cambio=0;
             break;
@@ -3835,8 +4025,8 @@ me.descuento_1=totalDescuento+me.descuento_final;
             me.tipo_gift_=0;
             me.selectPago_="2";
             me.gift_value=0;
-            me.monto_a_pagar=me.tota_del_total-me.gift_value;
-            me.importe_fiscal=me.monto_a_pagar;
+          //  me.monto_a_pagar=me.tota_del_total-me.gift_value;
+          //  me.importe_fiscal=me.monto_a_pagar;
             me.efectivo=0;
           me.cambio=0;
             break;
@@ -3846,10 +4036,10 @@ me.descuento_1=totalDescuento+me.descuento_final;
             me.tipo_qr_s=0;
             me.tipo_tarjeta=0;
             me.tipo_gift_=1;
-            me.selectPago_="102";
+            me.selectPago_="27";
             me.gift_value=0;
-            me.monto_a_pagar=me.tota_del_total-me.gift_value;
-            me.importe_fiscal=me.monto_a_pagar;
+          //  me.monto_a_pagar=me.tota_del_total-me.gift_value;
+          //  me.importe_fiscal=me.monto_a_pagar;
             me.efectivo=0;
           me.cambio=0;
             break;
@@ -3889,6 +4079,19 @@ me.descuento_1=totalDescuento+me.descuento_final;
           me.selectBanco_v="0";
         }, 
 
+        listar_tipoCambio_v(){
+            let me = this;
+            const url = "/config_erp_v2/tipoCambio_v";
+            axios.get(url)
+                .then(function (response) {
+                    me.tipoDe_cambio = response.data;
+
+                })
+                .catch(function (error) {
+                    error401(error);
+                });  
+        },
+
         actividadEconomica(){//------------eli9minar
           let me=this;
           var url = "/leyenda_siat";          
@@ -3923,6 +4126,8 @@ me.descuento_1=totalDescuento+me.descuento_final;
         this.listarPago_();   
         this.actividadEconomica();
         this.tipoCajaV2();
+        this.listar_tipoCambio_v();
+        this.listarTablaSiatConfiguracion();
     },
 };
 </script>

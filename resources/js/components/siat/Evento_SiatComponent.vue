@@ -139,10 +139,15 @@
     <a  class="dropdown-item" @click="estadoFacturaSiat(i.id)"><i style="color: black;" class="fa fa-eye" aria-hidden="true" ></i>Ver estado factura</a>     
     <a  class="dropdown-item" @click="qrSiat(i.id)"><i style="color: black;" class="fa fa-eye" aria-hidden="true"></i>Ver en SIAT</a>
     <a v-show="i.codEstado != '908'" class="dropdown-item" @click="abrirModal('contingencia',i);" ><i style="color: black;"  class="fa fa-exclamation-triangle" aria-hidden="true"></i>Contingencia</a>
-   
-    <a v-show="i.estado==1"  @click="abrirModalAnulacion(1,i.id)" class="dropdown-item" style="color: black;" ><i style="color: black;" class="fa fa-trash-o" aria-hidden="true"></i>Anular</a>   
+   <div v-if="i.estado_anulacion=='1'">
+ <a v-show="i.estado==1"  @click="abrirModalAnulacion(1,i.id)" class="dropdown-item" style="color: black;" ><i style="color: black;" class="fa fa-trash-o" aria-hidden="true"></i>Anular</a>   
     <a v-show="i.estado==0" @click="abrirModalAnulacion(2,i.id)" class="dropdown-item" style="color: black;"><i style="color: black;" class="fa fa-repeat" aria-hidden="true"></i>Reversión</a>   
-          
+      
+   </div>
+   <div v-else>
+    <label for="">N o se puede anular</label>
+   </div>
+       
 </div>  
                             
                         </td>
@@ -607,9 +612,8 @@
 
         <!--Inicio del modal estado de contingencia-->
     <transition name="fade">
-    <div v-if="showModal_5" class="modal d-block" tabindex="-1" role="dialog">
-        <div class="modal-dialog modal-dialog-scrollable modal-ancho" role="document">
-     
+    <div v-if="showModal_5" class="modal d-block" tabindex="-1" role="dialog">     
+     <div class="modal-dialog modal-primary modal-lg modal-dialog-scrollable" role="document">
             <div class="modal-content">
       <div class="modal-header bg-primary text-white">
                     <h4 class="modal-title">{{ tituloModal }}</h4>
@@ -618,7 +622,7 @@
                     </button>
                 </div>
 
-                <div class="modal-body">
+           <div class="modal-body" style="max-height: 60vh; overflow-y: auto;">   
                    
                     <form class="form-horizontal">
                        <button type="button" class="btn btn-primary" @click="listarEventoSignificativoPaquete(1)" style="margin-left: 10px;">
@@ -627,10 +631,9 @@
                         <button type="button" class="btn btn-primary" @click="listarEventoSignificativoPaquete(0)" style="margin-left: 10px;">
                         Ver desactivados
                         </button>
-
-                        <div class="container-fluid">
-                            <div class="table-responsive">
-                                <table class="table table-bordered table-striped table-sm" style="margin-top: 20px;">
+     <div class="container">  
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped table-sm" style="margin-top: 20px;">
                                    <thead>
                                         <tr>
                                             <th>Opciones</th>
@@ -1971,4 +1974,5 @@ me.id_evento_="";
     max-width: 98%;
     margin: 10px auto;
 }
+
 </style>

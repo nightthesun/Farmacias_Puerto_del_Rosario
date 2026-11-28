@@ -11,6 +11,7 @@ use App\Helpers\converso_numero_a_texto;
 use App\Models\Alm_IngresoProducto;
 use App\Models\Inv_AjustePositivo;
 use App\Models\Tda_IngresoProducto;
+use DateTime;
 use Illuminate\Database\Schema\IndexDefinition;
 use Ramsey\Uuid\Type\Integer;
 
@@ -21,6 +22,7 @@ class VenGestorVentaVistaController extends Controller
      */
     public function index(Request $request)
     {
+     
         $sucursalId = $request->id_sucursal;
 $codigo = $request->codigo_tienda_almacen;
 $startDate = $request->startDate;
@@ -63,6 +65,7 @@ if (auth()->user()->super_usuario == 0) {
                 }
                 $ventas_show = DB::table('ven__recibos as vr')
                 ->leftJoin('dir__clientes as dc', 'vr.id_cliente', '=', 'dc.id')
+                ->leftJoin('ven__factura_siat as vff', 'vr.id', '=', 'vff.id_venta')
     ->join('users as u', 'u.id', '=', 'vr.id_usuario')
     ->join('adm__sucursals as ass','ass.id','=','vr.id_sucursal') 
     ->join('adm__departamentos as ad', 'ass.departamento', '=', 'ad.id')
@@ -119,8 +122,9 @@ if (auth()->user()->super_usuario == 0) {
         WHEN dp.id IS NOT NULL THEN UPPER(CONCAT(COALESCE(dp.nombres, ''), ' ', COALESCE(dp.apellidos, '')))
         WHEN de.id IS NOT NULL THEN UPPER(de.razon_social)
         ELSE NULL
-    END AS nombre_completo_cliente"),
-    'dc.correo','vr.dosificacion_o_electronica','vr.tipo_venta','vr.monto_vale','vr.monto_apagar' 
+    END AS nombre_completo_cliente"), 
+    'dc.correo','vr.dosificacion_o_electronica','vr.tipo_venta','vr.monto_vale','vr.monto_apagar',
+    'vff.codEstado','vff.tipo_version_facturacion' 
     )
     //->where('vr.id_sucursal', $sucursalId)
     //->where('vr.cod', $codigo)
@@ -148,6 +152,7 @@ if (auth()->user()->super_usuario == 0) {
         } else {
             $ventas_show = DB::table('ven__recibos as vr')
     ->leftJoin('dir__clientes as dc', 'vr.id_cliente', '=', 'dc.id')
+    ->leftJoin('ven__factura_siat as vff', 'vr.id', '=', 'vff.id_venta')
     ->join('users as u', 'u.id', '=', 'vr.id_usuario')
     ->join('adm__sucursals as ass','ass.id','=','vr.id_sucursal')
     ->join('adm__departamentos as ad', 'ass.departamento', '=', 'ad.id') 
@@ -203,7 +208,8 @@ if (auth()->user()->super_usuario == 0) {
         WHEN de.id IS NOT NULL THEN UPPER(de.razon_social)
         ELSE NULL
     END AS nombre_completo_cliente"),
-    'dc.correo','vr.dosificacion_o_electronica','vr.tipo_venta','vr.monto_vale','vr.monto_apagar'    
+    'dc.correo','vr.dosificacion_o_electronica','vr.tipo_venta','vr.monto_vale','vr.monto_apagar',
+    'vff.codEstado','vff.tipo_version_facturacion'    
     )
     ->where('vr.id_sucursal', $sucursalId)
     ->where('vr.cod', $codigo)
@@ -779,6 +785,218 @@ return response()->json([
         ]);
     }
    
+
+    public function get_estado_factura_siat(Request $request){
+
+  
+   $query_1=$venta = DB::table('ven__factura_siat')->select('*')->where('id_venta',$request->id)->first();
+    if($query_1==null){
+    return response()->json([
+            'error' => 1,
+            'mensaje' => 'no existe factura',
+            'fac_'=>null,
+            'reci'=>null
+        ]);
+    }
+    
+    if($query_1->codEstado==901){
+     return response()->json([
+            'error' => 1,
+            'mensaje' => 'factura no validada, factura no enviada',
+            'fac_'=>null,
+            'reci'=>null
+        ]);
+    }
+    
+    $query_2=$venta = DB::table('ven__recibos')->select('*')->where('id',$request->id)->first();
+    if($query_2==null){
+    return response()->json([
+            'error' => 1,
+            'mensaje' => 'no existe registro de venta',
+            'fac_'=>null,
+            'reci'=>null
+        ]);
+    }
+
+    $departamento = DB::table('adm__sucursals as s')
+            ->join('adm__departamentos as d', 'd.id', '=', 's.departamento')
+            ->select('s.razon_social', 's.telefonos', 's.direccion', 'd.nombre')
+            ->where('s.id', $query_2->id_sucursal)
+            ->first();
+
+    $cliente = DB::table('dir__clientes')
+           ->select('*')
+            ->where('id', $query_2->id_cliente)
+            ->first(); 
+            
+             $array_recibo = DB::table('ven__detalle_ventas as vd')
+            ->select(
+                'vd.id_venta as id',
+                'vd.cantidad_venta as cant',
+                DB::raw("
+                    CASE 
+                        WHEN tip.envase = 'primario' THEN CONCAT(
+                            UPPER(COALESCE(pp.nombre, '')), ' ', 
+                            UPPER(COALESCE(pd_1.nombre, '')), ' X ', 
+                            COALESCE(pp.cantidadprimario, ''), ' ', 
+                            UPPER(COALESCE(ff_1.nombre, ''))
+                        ) 
+                        WHEN tip.envase = 'secundario' THEN CONCAT(
+                            UPPER(COALESCE(pp.nombre, '')), ' ', 
+                            UPPER(COALESCE(pd_2.nombre, '')), ' X ', 
+                            COALESCE(pp.cantidadsecundario, ''), ' ', 
+                            UPPER(COALESCE(ff_2.nombre, ''))
+                        ) 
+                        WHEN tip.envase = 'terciario' THEN CONCAT(
+                            UPPER(COALESCE(pp.nombre, '')), ' ', 
+                            UPPER(COALESCE(pd_3.nombre, '')), ' X ', 
+                            COALESCE(pp.cantidadterciario, ''), ' ', 
+                            UPPER(COALESCE(ff_3.nombre, ''))
+                        ) 
+                        ELSE NULL 
+                    END AS descrip
+                "),
+                DB::raw("
+             CASE 
+                    WHEN tip.envase = 'primario' THEN UPPER(CONCAT(COALESCE(ff_1.nombre, '')))
+                    WHEN tip.envase = 'secundario' THEN UPPER(CONCAT(COALESCE(ff_2.nombre, '')))
+                    WHEN tip.envase = 'terciario' THEN UPPER(CONCAT(COALESCE(ff_3.nombre, '')))
+                    ELSE NULL
+                END AS unidad_medida
+             "), 
+                'vd.precio_venta as p_u',
+                DB::raw('(vd.cantidad_venta * vd.precio_venta) as tot'),
+                'pp.codigo as cod_prod',
+                DB::raw("DATE_FORMAT(tip.fecha_vencimiento, '%d/%m/%Y') as fecha_vencimiento"),
+              
+                'tip.lote',
+                'pl.nombre as linea_nombre',
+                'vd.descuento as descuento',
+                'vd.id_detalle_descuento as id_detalle_descuento'
+
+            )
+            ->join('prod__productos as pp', 'vd.id_producto', '=', 'pp.id')
+            
+            ->join('prod__lineas as pl','pp.idlinea','=','pl.id')
+            ->join('tda__ingreso_productos as tip', 'tip.id', '=', 'vd.id_ingreso')
+            ->leftJoin('prod__dispensers as pd_1', 'pd_1.id', '=', 'pp.iddispenserprimario')
+            ->leftJoin('prod__dispensers as pd_2', 'pd_2.id', '=', 'pp.iddispensersecundario')
+            ->leftJoin('prod__dispensers as pd_3', 'pd_3.id', '=', 'pp.iddispenserterciario')
+            ->leftJoin('prod__forma_farmaceuticas as ff_1', 'ff_1.id', '=', 'pp.idformafarmaceuticaprimario')
+            ->leftJoin('prod__forma_farmaceuticas as ff_2', 'ff_2.id', '=', 'pp.idformafarmaceuticasecundario')
+            ->leftJoin('prod__forma_farmaceuticas as ff_3', 'ff_3.id', '=', 'pp.idformafarmaceuticaterciario')
+            ->where('vd.id_venta', $request->id)
+            ->get();
+
+    $empresa = DB::table('adm__config_erp')
+           ->select('nit','nro_celular','nom_empresa')
+            ->where('id', 1)
+            ->first(); 
+
+     $siat_config = DB::table('siat__configuracions')
+           ->select('url_QR','tipo_ambiente')
+            ->where('id', 1)
+            ->first();   
+            
+     $catalogo_1= DB::table('siat__catalogo_lista_siat')
+           ->select('descripcion')
+            ->where('id', 2)
+            ->first(); 
+            
+             $moneda_v2 = DB::table('adm__nacionalidads')
+           ->select('simbolo')
+            ->where('id', $query_2->moneda)
+            ->first();  
+
+
+
+$credito_fiscal_v2= DB::table('siat__catalogo_lista_siat')
+           ->select('descripcion')
+            ->where('id', 5)
+            ->first();
+
+    $nomsucursal =   strtoupper($departamento->razon_social);
+    $direccionMayusculas =   strtoupper($departamento->direccion);
+    $fechaEmision =$query_1->fechaEmision;
+    $fecha = (new DateTime($fechaEmision))->format('d/m/Y');
+    $hora  = (new DateTime($fechaEmision))->format('h:i A');
+    $num_documento=$cliente->num_documento;
+    $nom_a_facturar=$cliente->nom_a_facturar;
+    $efectivo_venta=$query_2->efectivo_venta;
+    $cambio_venta=$query_2->cambio_venta;
+    $numero_referencia=$empresa->nro_celular;
+    $nombre_empresa=$empresa->nom_empresa;
+    $num_auto=$query_1->cuf;
+    $numero_factura=$query_1->id;
+    if($query_1->tipo_version_facturacion===2){
+$total_literal = converso_numero_a_texto::convertirNumeroATexto($query_2->total_venta);
+    }
+    if($query_1->tipo_version_facturacion===3){
+$total_literal = converso_numero_a_texto::convertirNumeroATexto($query_2->montoaPagar);
+    }
+    
+    $nit_2=$empresa->nit;
+   
+    $leyenda= DB::table('excel__emision')
+    ->where('id_catalogo', 11)
+    ->inRandomOrder()
+    ->value('descripcion');
+    $puntoVenta=$query_1->punto_venta;
+    $factura_=$catalogo_1->descripcion;
+    $montoGiftCard=$query_2->monto_vale;
+    $moneda=$moneda_v2->simbolo;
+    $anulado=$query_2->anulado;
+    $subTotalNeto=$query_2->subTotalNeto;
+    $totalPrecioNeto=$query_2->totalPrecioNeto;  
+    $iva=$query_2->iva;
+    $montoaPagar=$query_2->montoaPagar;
+     //  https://pilotosiat.impuestos.gob.bo/consulta/QR?nit={nit_emisor}&cuf={cuf}&numero={nro_factura}&t={formato 1=rollo/ 2= A4 carta default= 2}    
+$t_xd=2;
+ $url_xd=$siat_config->url_QR;
+$url_qr = str_replace(
+    ['{nit_emisor}', '{cuf}', '{nro_factura}','{formato 1=rollo/ 2= A4 carta default= 2}'],
+    [$num_documento, $num_auto, $numero_factura, $t_xd],
+    $url_xd
+);
+
+ $ambiente  =$siat_config->tipo_ambiente;
+
+    return response()->json([
+            'error' => 0,
+            'mensaje' => 'datos encontrados',
+            'nomsucursal'=>$nomsucursal,
+            'direccionMayusculas'=>$direccionMayusculas,
+            'fechaEmision'=>$fechaEmision,
+            'fecha'=>$fecha,
+            'hora'=>$hora,
+            'num_documento'=>$num_documento,
+            'nom_a_facturar'=>$nom_a_facturar,
+            'efectivo_venta'=>$efectivo_venta,
+            'cambio_venta'=>$cambio_venta,
+            'numero_referencia'=>$numero_referencia,
+            'nombre_empresa'=>$nombre_empresa,
+            'numero_factura'=>$numero_factura,
+            'nit_2'=>$nit_2,
+             'leyenda'=>$leyenda,
+              'puntoVenta'=>$puntoVenta,
+               'factura_'=>$factura_,
+                'montoGiftCard'=>$montoGiftCard,
+                 'moneda'=>$moneda,
+                  'anulado'=>$anulado,
+                   'subTotalNeto'=>$subTotalNeto,
+                    'totalPrecioNeto'=>$totalPrecioNeto,
+                     'total_literal'=>$total_literal,
+                      'iva'=>$iva,
+                       'montoaPagar'=>$montoaPagar,
+                 'array_recibo'=>$array_recibo,
+                 'url_qr'=>$url_qr, 
+                 'credito_fiscal'=>$credito_fiscal_v2->descripcion, 
+                 'num_auto'=>$num_auto,
+                 'cliente_id'=>$query_2->id_cliente,
+                   'ambiente' =>$ambiente,
+   
+        ]);
+    }
 
     public function get_data_factura_siat(Request $request){
 

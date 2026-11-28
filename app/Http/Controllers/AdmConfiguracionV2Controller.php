@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Http;
 
 class AdmConfiguracionV2Controller extends Controller
 {
@@ -233,9 +234,62 @@ $password = Crypt::decrypt($textoEncriptado);
         }   
     }
 
+    public function tipoCambio_v(){
+         $datos = DB::table('adm__config_erp')->where('id',1)->value('tipo_cambio');
+         return $datos;
+    }
+
+    public function do_tipoMonedaExtrajera(Request $request){
+         try {
+            if($request->dato===2){
+                  $datos2 = [
+                'tipo_cambio' =>1,                              
+            ];
+    DB::table('adm__config_erp')->where('id', 1)->update($datos2);  
+            }else{
+                  $response = Http::timeout(10)
+            ->get('https://api.factura.bo/ExchangeRate');
+
+        if (!$response->successful()) {
+            return response()->json([
+                'error' => 1,
+                'mensaje' => 'No se pudo consultar el tipo de cambio'
+            ], 500);
+        }
+
+        $datos = $response->json('datos');
+     
+   $datos2 = [
+                'tipo_cambio' =>$datos['usd_bob'],                              
+            ];
+    DB::table('adm__config_erp')->where('id', 1)->update($datos2);     
+
+
+        return response()->json([
+            'error'=>0,
+            'usd_bob' => $datos['usd_bob'],
+            'ufv_bob' => $datos['ufv_bob'],
+            'fuente' => $datos['fuente']
+        ]);
+                  
+            }
+      
+
+    } catch (\Exception $e) {
+        return response()->json([
+            'error' => true,
+            'mensaje' => $e->getMessage()
+        ], 500);
+    }
+
+    }
+
     public function tipomonedaUpdate(Request $request)
     {
-        try {        
+        try {              
+        
+       
+    
             $id=$request->id; 
               $datos2 = [
                 'moneda' =>$request->id_moneda,                              

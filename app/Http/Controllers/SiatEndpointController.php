@@ -69,11 +69,21 @@ class SiatEndpointController extends Controller
     }
 
     public function editarEndPoint(Request $request){
-             
-        $actualizar = Siat_Endpoint::findOrFail($request->id);
+         try {
+        
+           if (is_int($request->versioon)) {
+           $actualizar = Siat_Endpoint::findOrFail($request->id);
         $actualizar->Url=$request->endpoint;
-        $actualizar->id_usuario_modifica=auth()->user()->id;       
-        $actualizar->save();
+         $actualizar->Version=(int)$request->versioon;
+         $actualizar->id_usuario_modifica=auth()->user()->id;           
+        $actualizar->save();    
+        return 0; 
+        }else{
+            return "La versión solo puede ingresar numeros enteros.";
+        }
+         } catch (\Throwable $th) {
+            return $th->getMessage();
+         }  
      
     }
 }

@@ -15,7 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('Descripcion');
             $table->text('Url');
-            $table->string('Version');
+            $table->smallInteger('Version');
             $table->tinyInteger('tipo')->comment('1= produccion 2 =para pruebas');
             $table->smallInteger('id_usuario_registra')->nullable();
             $table->smallInteger('id_usuario_modifica')->nullable();

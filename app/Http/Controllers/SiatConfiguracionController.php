@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Storage;
 
 class SiatConfiguracionController extends Controller
 {
+
+
+
     public function index_general()
     {
         $resultado = DB::table('siat__configuracions')
@@ -45,6 +48,77 @@ class SiatConfiguracionController extends Controller
               
     }
 
+    public function do_cambiarTipoEnvio(Request $request){
+        try {
+            DB::beginTransaction();
+            $actualizar = Siat_Configuracion::findOrFail(1);
+            $actualizar->envio_factura=$request->tipo; 
+            $actualizar->save();
+            DB::commit();
+            return response()->json([
+                'error' => 0,
+                'msn' => "sin error",
+            ]);
+        } catch (\Throwable $e) {
+           return response()->json([
+                'error' => 1,
+                'msn' => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+
+public function do_versionFacturacionSiatConfiguracion(Request $request){
+        try {
+            DB::beginTransaction();
+            $version = $request->tipo;
+
+$actualizar = Siat_Configuracion::findOrFail(1);
+$ambiente = $actualizar->tipo_ambiente;
+
+$datos = DB::table('siat__endpots_list')
+    ->where('version', $version)
+    ->where('tipo', $ambiente)
+    ->get();
+
+if ($datos->isEmpty()) {
+    return "No existe datos en la base de datos de endpoint lista";
+}
+
+$endpoint = DB::table('siat__endpoints')
+    ->where('tipo', $ambiente)
+    ->get();
+
+$actualizar->version_facturacion = $version;
+$actualizar->save();
+
+foreach ($datos as $v1) {
+    foreach ($endpoint as $v2) {
+
+        if ($v1->indicador == $v2->id) {
+
+            DB::table('siat__endpoints')
+                ->where('id', $v1->indicador)
+                ->update([
+                    'Descripcion' => $v1->servico,
+                    'Url'        => $v1->ruta,
+                    'Version'     => $version,
+                    'tipo'        => $ambiente,
+                    'modalidad'    => 3
+                ]);
+        }
+    }
+}       
+
+
+            DB::commit();
+            return 0;
+        } catch (\Throwable $th) {
+            return $th;
+        }
+    }
+
+
     public function updateTablaSiatConfiguracion(Request $request){
         try {
             DB::beginTransaction();
@@ -57,6 +131,26 @@ class SiatConfiguracionController extends Controller
             return $th;
         }
     }
+
+     public function updateContigenciaSiatConfiguracion(Request $request){
+        try {
+            DB::beginTransaction();
+            $actualizar = Siat_Configuracion::findOrFail(1);
+            $actualizar->contingencia=$request->tipo; 
+            $actualizar->save();
+            DB::commit();
+            return 0;
+        } catch (\Throwable $th) {
+            return $th;
+        }
+    }
+
+   
+
+   
+   
+
+    
 
     public function update_general(Request $request)
     {

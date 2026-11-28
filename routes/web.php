@@ -36,6 +36,7 @@ use App\Http\Controllers\DirProveedorController;
 use App\Http\Controllers\EgrGastoController;
 use App\Http\Controllers\EgrInversionController;
 use App\Http\Controllers\EgrTesoreriaController;
+use App\Http\Controllers\envioController;
 use App\Http\Controllers\TdaTiendaController;
 use App\Http\Controllers\GesPreVentaController;
 use App\Http\Controllers\ParClienteController;
@@ -321,7 +322,11 @@ Route::group(['middleware' => 'auth'], function () {
     Route::put('/config_erp_v2/tipo_venta_update', [AdmConfiguracionV2Controller::class, 'tipo_venta_update']); 
     Route::post('/config_erp_v2/update_datos_empresa', [AdmConfiguracionV2Controller::class, 'update_datos_empresa']);   
     Route::get('/config_erp_v2/tipo_moneda', [AdmConfiguracionV2Controller::class, 'tipo_moneda']); 
-    Route::post('/config_erp_v2/tipomonedaUpdate', [AdmConfiguracionV2Controller::class, 'tipomonedaUpdate']);    
+    Route::post('/config_erp_v2/tipomonedaUpdate', [AdmConfiguracionV2Controller::class, 'tipomonedaUpdate']); 
+    Route::put('/config_erp_v2/tipoMonedaExtrajera', [AdmConfiguracionV2Controller::class, 'do_tipoMonedaExtrajera']); 
+    Route::get('/config_erp_v2/tipoCambio_v', [AdmConfiguracionV2Controller::class, 'tipoCambio_v']); 
+    
+       
     Route::post('/config_erp_v2/crear_banco', [AdmConfiguracionV2Controller::class, 'crear_banco']);   
     Route::put('/config_erp_v2/editar_banco', [AdmConfiguracionV2Controller::class, 'editar_banco']); 
     Route::put('/config_erp_v2/banco_desactivar', [AdmConfiguracionV2Controller::class, 'desactivar']); 
@@ -352,7 +357,9 @@ Route::group(['middleware' => 'auth'], function () {
     Route::put('/config_erp_v2/modificarTraspaso_recepcio_SS', [AdmConfiguracionV2Controller::class, 'updateTraspaso_recepcio_SS']);   
     Route::put('/config_erp_v2/modificarEcuacionZ', [AdmConfiguracionV2Controller::class, 'updateEcuacionZ']);   
     Route::post('/config_erp_v2/actualizar_efecto_sobrante', [AdmConfiguracionV2Controller::class, 'updateEfecto_sobrante']);  
-    Route::put('/config_erp_v2/actualizarTipoCaja_v_1', [AdmConfiguracionV2Controller::class, 'update_tipo_caja_v_1']);    
+    Route::put('/config_erp_v2/actualizarTipoCaja_v_1', [AdmConfiguracionV2Controller::class, 'update_tipo_caja_v_1']);  
+    
+    
                
     Route::get('/dosificacion/getDataSucursal', [AdmConfiguracionV2Controller::class, 'getDataSucursal']);
     Route::post('/dosificacion/store_dosificacion', [AdmConfiguracionV2Controller::class, 'store_dosificacion']);
@@ -840,7 +847,7 @@ Route::group(['middleware' => 'auth'], function () {
         //*****SIAT FACTURACION VENTAS */
         Route::post('/gestor_ventas/ventaFacturaSiat', [VenGestorVentaController::class, 'ventaFacturaSiat']);
         Route::get('/gestor_ventas/pago_ex', [VenGestorVentaController::class, 'tipoPago']);    
-      
+       Route::post('/gestor_ventas/facturaNparaNcasos', [VenGestorVentaController::class, 'facturaNparaNcasos']);  
 
     //mostrar venta,re-imprimir,anular
     Route::get('/detalle_venta_2/index', [VenGestorVentaVistaController::class, 'index']);
@@ -851,6 +858,7 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/detalle_venta_2/re_imprecion_siat', [VenGestorVentaVistaController::class, 'get_data_factura_siat']); 
     Route::get('/detalle_venta_2/listarTipoCaja', [VenGestorVentaVistaController::class, 'get_tipo_caja']); 
     Route::get('/detalle_venta_2/listarOperacionGeneral', [VenGestorVentaVistaController::class, 'get_operacion_general']); 
+    Route::get('/detalle_venta_2/listarEstadoFacturaSiat', [VenGestorVentaVistaController::class, 'get_estado_factura_siat']); 
     
     
     //caducidad---
@@ -967,7 +975,10 @@ Route::group(['middleware' => 'auth'], function () {
     Route::post('/siat/cargar_todo', [SiatConfiguracionController::class, 'upload_all']); 
      Route::get('/siat/listarTablaList_siat', [SiatConfiguracionController::class, 'getTablaList_siat']); 
     Route::put('/siat/modificarTablaSiatConfiguracion', [SiatConfiguracionController::class, 'updateTablaSiatConfiguracion']); 
-     
+     Route::put('/siat/modificarContigenciaSiatConfiguracion', [SiatConfiguracionController::class, 'updateContigenciaSiatConfiguracion']); 
+      Route::put('/siat/hacer_cambiarTipoEnvio', [SiatConfiguracionController::class, 'do_cambiarTipoEnvio']);  
+      Route::put('/siat/modificarVersionFacturacionSiatConfiguracion', [SiatConfiguracionController::class, 'do_versionFacturacionSiatConfiguracion']);    
+  
         //endpoint--
         Route::post('/siat/crear_endpoint', [SiatEndpointController::class, 'crearEndPoint']);  
         Route::get('/siat/index_endpoint', [SiatEndpointController::class, 'index']); 
@@ -987,7 +998,8 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/siat_cuis_cufd/siat_config', [SiatCuisCufdControlador::class, 'siat_fig']);  
     Route::get('/siat_cuis_cufd/cuis', [SiatCuisCufdControlador::class, 'solicitarCuis']); 
     Route::post('/siat_cuis_cufd/insertar_cuis', [SiatCuisCufdControlador::class, 'crear_cuis']);
-    Route::get('/siat_cuis_cufd/cerrarOperaciones', [SiatCuisCufdControlador::class, 'get_cancelar_operacion']);  
+    Route::get('/siat_cuis_cufd/cerrarOperaciones', [SiatCuisCufdControlador::class, 'get_cancelar_operacion']);   
+    Route::get('/siat_cuis_cufd/forzar_cerrarOperaciones', [SiatCuisCufdControlador::class, 'get_forzar_cancelar_operacion']);  
     Route::post('/siat_cuis_cufd/eliminar_operaciones_V', [SiatCuisCufdControlador::class, 'eliminar_operaciones']); 
     Route::post('/siat_cuis_cufd/insertar_cufd', [SiatCuisCufdControlador::class, 'solicitarCudf']); 
     Route::post('/siat_cuis_cufd/perdirCufd_all', [SiatCuisCufdControlador::class, 'perdirCufd_all']);  
@@ -1030,7 +1042,9 @@ Route::group(['middleware' => 'auth'], function () {
     
     Route::post('/siat_sincronizacion/parametros', [SiatParamatrosSincronizacionController::class, 'store']); 
     Route::get('/siat_sincronizacion/listarInicio', [SiatParamatrosSincronizacionController::class, 'index']); 
+      Route::get('/siat_sincronizacion/ejecutarScheduler', [SiatParamatrosSincronizacionController::class, 'execute_Scheduler']); 
 
+    
     //Homologacion siat 
     Route::get('/siat_homologacion/listarLista', [SiatHomologacionController::class, 'getCodigoActividadProducto']);
     Route::get('/siat_homologacion/listarProdH', [SiatHomologacionController::class, 'getProductoHomo']);
@@ -1056,6 +1070,9 @@ Route::group(['middleware' => 'auth'], function () {
     Route::put('/siat_eventos/anulacionReversion', [SiatEventoController::class, 'anulacion_reversion']);
     Route::get('/siat_eventos/listarMotivo', [SiatEventoController::class, 'get_motivo']);  
     Route::get('/siat_eventos/estadoFacturaSiat', [SiatEventoController::class, 'status_factura_siat']);  
-    Route::get('/siat_eventos/qrSiat', [SiatEventoController::class, 'qr_siat']);     
-           
+    Route::get('/siat_eventos/qrSiat', [SiatEventoController::class, 'qr_siat']);    
+    
+    Route::post('/envio/enviar-correo', [envioController::class, 'enviarFacturaCorreo']);
+    
+         
 });

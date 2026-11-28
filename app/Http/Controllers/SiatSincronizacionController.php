@@ -128,7 +128,7 @@ $codigoAmbiente = $configSiat->tipo_ambiente;
 
     $response = curl_exec($ch);
     
-   // return $response;
+   
     // Verificar si hubo un error en cURL
     if (curl_errno($ch)) {
         $aa=throw new \Exception(curl_error($ch));

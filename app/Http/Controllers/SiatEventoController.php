@@ -117,6 +117,13 @@ $index->select(
     'f.punto_venta',
     'f.numFactura',
     'f.fechaEmision',
+   DB::raw("
+    CASE
+        WHEN DATE_ADD(f.fechaEmision, INTERVAL 9 DAY) < CURDATE()
+        THEN '0'
+        ELSE '1'
+    END AS estado_anulacion
+"),
     'f.codRecepcion',
     'f.codDescripcion',
     'f.codEstado',
@@ -246,7 +253,7 @@ $index = $index
 
 $factura_siat = DB::table('ven__factura_siat')
         ->where('id',$id)
-        ->select('zip_factura','codSector','tipo_emision','modalidad','tipoFacturaDoc','cuf','hashArchivo_siat','archivo_siat')
+        ->select('zip_factura','codSector','tipo_emision','modalidad','tipoFacturaDoc','cuf','hashArchivo_siat','archivo_siat','id','sucursal_siat','punto_venta')
         ->first();
 
         if (!$factura_siat) {
@@ -261,22 +268,33 @@ $factura_siat = DB::table('ven__factura_siat')
         $archivo_siat = $factura_siat->archivo_siat;
          
 
-               
-                $query_1 = DB::table('siat__emisors as e')
-    ->leftJoin('siat__cuis as cuis', 'cuis.id', '=', 'e.id_cuis')
-    ->leftJoin('siat__cufd as cufd', 'cufd.id', '=', 'e.id_cufd')
-    ->where('e.id_siat_sucursal', $id_suc_siat)
+               $cufd_query=  DB::table('siat__cufd as c')
+               ->join('siat__emisors as e', 'c.id', '=', 'e.id_cufd')
+->where('e.id_siat_sucursal', $id_suc_siat)
     ->where('e.estado', 1)
     ->where('e.id_punto_venta', $codigoPuntoVenta)
     ->where('e.delete', 0)
-    ->select('cuis.dato as cuis','cufd.dato as cufd')
+    ->select('c.dato as cufd')
     ->first();
-                if (!$query_1) {
-                    return "no exite el cuis o cufd para esta sucursal y punto de venta";
+    if (!$cufd_query) {
+                    return "no exite el CUFD para esta sucursal y punto de venta";
                 }
+
+       $cuis_query=  DB::table('siat__cuis as c')
+               ->join('siat__emisors as e', 'c.id', '=', 'e.id_cuis')
+->where('e.id_siat_sucursal', $id_suc_siat)
+    ->where('e.estado', 1)
+    ->where('e.id_punto_venta', $codigoPuntoVenta)
+    ->where('e.delete', 0)
+    ->select('c.dato as cuis')
+    ->first();
+    if (!$cuis_query) {
+                    return "no exite el CUIS para esta sucursal y punto de venta";
+                }        
+
         
-        $cuis=$query_1->cuis;
-        $cufd=$query_1->cufd;
+        $cuis=$cuis_query->cuis;
+        $cufd=$cufd_query->cufd;
 
        $query_2 = DB::table('siat__configuracions as e')    
     ->where('e.id', 1)
@@ -308,7 +326,7 @@ $tablaCatalogo_siat = DB::table('siat__catalogo_lista_siat as c')
     ->first();
 
     if (!$tablaCatalogo_siat) {
-       return "No existe datos en la tabla catalogo de lista siat revise que no tenag espacios o datos inicesarios, de la tabla emision  el espacio descripcion.";
+       return "No existe datos en la tabla catalogo de lista siat revise que no tenga espacios o datos inicesarios, de la tabla emision  el espacio descripcion.";
     }
 
     if($tablaCatalogo_siat->s2==null||$tablaCatalogo_siat->s2==""){
@@ -389,7 +407,7 @@ if ($factura_siat_2==0) {
          </soapenv:Envelope>
          EOD;
          //--------data_11111-
-    
+       
            $ch = curl_init();
             
                         // Configuración de la solicitud cURL
@@ -407,7 +425,7 @@ if ($factura_siat_2==0) {
                         // Ejecutar la solicitud y obtener la respuesta
                         $response = curl_exec($ch);
                     
-                  
+             
                
   if (curl_errno($ch)) {
         $aa=throw new \Exception(curl_error($ch));
@@ -529,7 +547,7 @@ $cadena_url=$url_s2;
             </soapenv:Body>
          </soapenv:Envelope>
          EOD;
-       
+        //
            $ch = curl_init();
             
                         // Configuración de la solicitud cURL
@@ -611,7 +629,7 @@ $contador_2=0;
                     </soapenv:Envelope>
                     EOD;
                     $ch = curl_init();
-        
+     
                         // Configuración de la solicitud cURL
                         curl_setopt($ch, CURLOPT_URL, $wsdl); // Reemplaza con el endpoint correcto
                         curl_setopt($ch, CURLOPT_POST, 1);
@@ -1277,8 +1295,9 @@ public function anulacion_reversion(Request $request){
             $codigoMotivo=$request->codMotivo;
             $descripcion=$request->descripcion;
             
-
-            $siat_data = DB::table('siat__emisors as e')
+           // return $request->all();
+/* 
+$siat_data = DB::table('siat__emisors as e')
     ->leftJoin('siat__cuis as c', 'c.id', '=', 'e.id_cuis')
     ->leftJoin('siat__cufd as cc', 'cc.id', '=', 'e.id_cufd')
     ->select(
@@ -1290,6 +1309,16 @@ public function anulacion_reversion(Request $request){
     ->where('e.estado', 1)
     ->where('e.delete', 0)
     ->first();
+*/
+$siat_data = DB::table('ven__factura_siat as f')
+    ->leftJoin('siat__cuis as c', 'c.id', '=', 'f.id_cuis')
+    ->leftJoin('siat__cufd as cc', 'cc.id', '=', 'f.id_cufd')
+    ->select(
+        'c.dato as cuis',
+        'cc.dato as cufd'
+    )    
+    ->where('f.id', $id)->first();
+
 
     if (!$siat_data) {
         return "no exite datos en la tabla de cuis y cufd";
@@ -1561,8 +1590,8 @@ public function send_validacion_2(Request $request){
     $tokenDelegado=$query_2->token_delegado;
     $tiempoEspera=$query_2->tiempo_espera;
     $tipoModalidad=$query_2->tipo_modalidad;    
-
-    $query_1 = DB::table('siat__emisors as e')
+/* 
+$query_1 = DB::table('siat__emisors as e')
     ->leftJoin('siat__cuis as cuis', 'cuis.id', '=', 'e.id_cuis')
     ->leftJoin('siat__cufd as cufd', 'cufd.id', '=', 'e.id_cufd')
     ->where('e.id_siat_sucursal', $id_sucursal_siat)
@@ -1575,9 +1604,21 @@ public function send_validacion_2(Request $request){
                 if (!$query_1) {
                     return "no exite el cuis o cufd para esta sucursal y punto de venta";
                 }
+*/
+    
+        $cuis=DB::table('siat__cuis')    
+    ->where('id', $id_cuis)
+    ->value('dato as cuis');
+ if ($cuis==null) {
+                    return "no exite el cuis para esta sucursal y punto de venta";
+                }
+    $cufd=DB::table('siat__cufd')    
+    ->where('id', $id_cufd)
+    ->value('dato as cufd');
+ if ($cufd==null) {
+                    return "no exite el cufd para esta sucursal y punto de venta";
+                }
         
-        $cuis=$query_1->cuis;
-        $cufd=$query_1->cufd;
 
         $nit = DB::table('adm__config_erp')
         ->where('id',1)
@@ -1764,32 +1805,37 @@ public function send_paquetes(Request $request){
                     $id_sucursal_siat=$query_1->id_sucursal;
                     $id_emisor=$query_1->id_emisor;
                   // return $query_1;
-                     $factura_siat = DB::table('ven__factura_siat')
-    ->where('codEstado', '<>', '908')
-    ->where('sucursal_siat', $cod_sucursal_siat)
-    ->where('punto_venta', $cod_punto_venta_siat)
-    ->where('estado', 1)
-    ->where('tipo_emision', $cod_contigencia)
-    ->where('modalidad', $modalidad)
-    ->where('tipoFacturaDoc', $cod_sector)
-    ->where('ambiente', $ambiente)
+                     $factura_siat = DB::table('ven__factura_siat as a')
+                  //   ->Join('ven__recibos as r','a.id_venta','=','r.id')
+    ->where('a.codEstado', '<>', '908')
+    ->where('a.sucursal_siat', $cod_sucursal_siat)
+    ->where('a.punto_venta', $cod_punto_venta_siat)
+    ->where('a.estado', 1)
+    ->where('a.tipo_emision', $cod_contigencia)
+    ->where('a.modalidad', $modalidad)
+    ->where('a.tipoFacturaDoc', $cod_sector)
+    ->where('a.ambiente', $ambiente)
+  //  ->where('r.created_at', '>=', $fechaI)
+  //  ->where('r.created_at', '<=', $fechaF)
     ->where('fechaEmision', '>=', $fechaI)
     ->where('fechaEmision', '<=', $fechaF)
     ->select([
-        'id',
-        'zip_factura',
-        'codSector',
-        'tipo_emision',
-        'modalidad',
-        'tipoFacturaDoc',
-        'cuf'
-    ])->get();
+        'a.id',
+        'a.zip_factura',
+        'a.codSector',
+        'a.tipo_emision',
+        'a.modalidad',
+        'a.tipoFacturaDoc',
+        'a.cuf'
+    ])
+       ->limit(500)
+       ->get();
 
         if (count($factura_siat)<=0) {
             return "No existe factura con ese rango o datos enviados";
         }
-
-         $query_1 = DB::table('siat__emisors as e')
+/* 
+$query_1 = DB::table('siat__emisors as e')
     ->leftJoin('siat__cuis as cuis', 'cuis.id', '=', 'e.id_cuis')
     ->leftJoin('siat__cufd as cufd', 'cufd.id', '=', 'e.id_cufd')
     ->where('e.id_siat_sucursal', $id_sucursal_siat)
@@ -1798,12 +1844,23 @@ public function send_paquetes(Request $request){
     ->where('e.delete', 0)
     ->select('cuis.dato as cuis','cufd.dato as cufd')
     ->first();
-                if (!$query_1) {
-                    return "no exite el cuis o cufd para esta sucursal y punto de venta";
-                }
-        
-        $cuis=$query_1->cuis;
-        $cufd=$query_1->cufd;
+*/
+         
+
+    //98D2000F
+
+
+        //        if (!$query_1) {
+        //            return "no exite el cuis o cufd para esta sucursal y punto de venta";
+        //        }
+    $cuis=DB::table('siat__cuis')    
+    ->where('id', $id_cuis)
+    ->value('dato as cuis');
+
+    $cufd=DB::table('siat__cufd')    
+    ->where('id', $id_cufd)
+    ->value('dato as cufd');
+
 
           $query_2 = DB::table('siat__configuracions as e')    
     ->where('e.id', 1)
@@ -1897,6 +1954,7 @@ if (file_exists($rutaGz)) {
 
 $tar = new PharData($nombreTar);
 $caden_id="";
+
 foreach ($factura_siat as $v) {
 
     $xml = $v->zip_factura;
@@ -1913,8 +1971,7 @@ foreach ($factura_siat as $v) {
     file_put_contents($rutaTemporal, $xml);
 
     $tar->addFile($rutaTemporal, $cuf . '.xml');
-  
-    // Eliminar el XML temporal
+ 
    
 }
 
@@ -2138,10 +2195,25 @@ public function sendEventoManual(Request $request){
 
 $cufdAnterior = DB::table('siat__cufd')
     ->select('dato')
-    ->where('id_emisor', 4)
     ->where('created_at', '<=', $fecha_22)
     ->where('fecha_vigencia', '>=', $fecha_22)
     ->orderByDesc('id')
+    ->first();
+
+    $fechaInicial = $request->fecha_ini;
+$fechaFinal   = $request->fecha_fin;
+$id_punto_venta_v22=$request->id_punto_venta_v22;
+
+$id_sucursal_siat=$request->id_sucursal_siat;
+
+$cufdAnterior = DB::table('siat__cufd as c')
+    ->join('siat__emisors as e', 'c.id', '=', 'e.id_cufd')
+    ->where('c.created_at', '<=', $fechaInicial)
+    ->where('c.fecha_vigencia', '>=', $fechaFinal)
+    ->where('e.id_punto_venta', $id_punto_venta_v22)
+    ->where('e.id_siat_sucursal', $id_sucursal_siat)
+    ->orderBy('c.id', 'desc')
+    ->select('c.dato as cufdAnterior')
     ->first();
 
 
@@ -2149,7 +2221,7 @@ $cufdAnterior = DB::table('siat__cufd')
        return "No se encontro cufd en ese rango de fecha inicial de evento.";
     }
 
-  $cufdAnterior= $cufdAnterior->dato;
+  $cufdAnterior= $cufdAnterior->cufdAnterior;
 
        $query_2 = DB::table('siat__configuracions as e')    
     ->where('e.id', 1)
@@ -2269,7 +2341,7 @@ $factura_siat = DB::table('ven__factura_siat')
                     <codigoSistema>{$codigoSistema}</codigoSistema>
                     <codigoSucursal>{$codigoSucursal}</codigoSucursal>
                     <cufd>{$cufd}</cufd>
-                    <cufdEvento>{$cufd}</cufdEvento>
+                    <cufdEvento>{$cufdAnterior}</cufdEvento>
                     <cuis>{$cuis}</cuis>
                     <descripcion>{$descripcion}</descripcion>
                     <fechaHoraFinEvento>{$fechaHoraFinEvento}</fechaHoraFinEvento>
@@ -2472,5 +2544,6 @@ $factura_siat = DB::table('ven__factura_siat')
         return $th;
     }
 }
+
     
 }
