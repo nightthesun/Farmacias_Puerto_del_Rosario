@@ -35,8 +35,9 @@ class MailConfigServiceProvider extends ServiceProvider
         if (!$correo) {
             return;
         }
+        
 $cadena_pass = $correo->mail_password;
-
+if(!$cadena_pass==null){
 $textoEncriptado = substr($cadena_pass, 2, -3);
 
 $password = Crypt::decrypt($textoEncriptado);
@@ -51,5 +52,7 @@ $password = Crypt::decrypt($textoEncriptado);
 
         Config::set('mail.from.address', $correo->mail_from_add);
         Config::set('mail.from.name', $correo->mail_from_na);
+}
+
     }
 }
