@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Adm_AsigMasSucursales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class GetController extends Controller
 {
@@ -683,7 +685,80 @@ if ($resultado) {
         }
 
 
-        
+    
+public function getConsultarP12()
+{
+    try {
+
+         // 1. Obtener archivo .p12
+        $archivoP12 = collect(Storage::files('firma'))->first();
+
+        if (!$archivoP12) {
+            throw new \Exception('No se encontró ningún archivo .p12 en storage/app/firma');
+        }
+
+      
+        // 2. Obtener contraseña encriptada desde tu configuración
+        // Reemplaza esta variable por la fuente real de tu contraseña.
+         $claveEncriptada = DB::table('siat__configuracions')
+                ->where('id', 1)
+                ->value('password');
+   
+
+        $claveReducida = preg_replace('/^.{2}(.*).{3}$/', '$1', $claveEncriptada);
+        $claveP12 = Crypt::decrypt($claveReducida);
+
+        // 3. Leer archivo
+        $contenidoP12 = Storage::get($archivoP12);
+
+        // 4. Verificar certificado y contraseña
+        $certs = [];
+
+        if (!openssl_pkcs12_read($contenidoP12, $certs, $claveP12)) {
+            throw new \Exception('No se pudo leer el archivo .p12 o la contraseña es incorrecta.');
+        }
+
+        // 5. Obtener información del certificado
+        $datosCertificado = openssl_x509_parse($certs['cert']);
+
+        if (!$datosCertificado) {
+            throw new \Exception('No se pudo obtener la información del certificado.');
+        }
+
+        $fechaInicioTimestamp = $datosCertificado['validFrom_time_t'];
+        $fechaCaducidadTimestamp = $datosCertificado['validTo_time_t'];
+
+        $ahora = time();
+
+        $diasRestantes = (int) floor(
+            ($fechaCaducidadTimestamp - $ahora) / 86400
+        );
+
+        $certificadoVigente = (
+            $ahora >= $fechaInicioTimestamp &&
+            $ahora <= $fechaCaducidadTimestamp
+        );
+
+        // 6. Retornar únicamente estado y fechas
+        return response()->json([
+            'error' => false,
+            'estado' => $certificadoVigente ? 'VIGENTE' : 'NO VIGENTE',
+            'fecha_inicio' => date('Y-m-d H:i:s', $fechaInicioTimestamp),
+            'fecha_caducidad' => date('Y-m-d H:i:s', $fechaCaducidadTimestamp),
+            'dias_restantes' => $diasRestantes,
+            'certificado_vigente' => $certificadoVigente
+        ]);
+
+    } catch (\Throwable $e) {
+
+        return response()->json([
+            'error' => true,
+            'estado' => 'ERROR',
+            'mensaje' => $e->getMessage()
+        ], 422);
+
+    }
+}
 
 
 }

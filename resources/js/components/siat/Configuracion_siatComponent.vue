@@ -25,7 +25,10 @@
                 </li>   
                   <li class="nav-item">
                     <a class="nav-link" id="pills-envioFactura-tab" @click="listarIndexConfiguracion()"  data-toggle="pill" href="#pills-envioFactura" role="tab" aria-controls="pills-envioFactura" aria-selected="false">Envio de factura</a>
-                </li>           
+                </li>     
+                  <li class="nav-item">
+                    <a class="nav-link" id="pills-firmaP12-tab" data-toggle="pill" href="#pills-firmaP12" role="tab" aria-controls="pills-firmaP12" aria-selected="false">Firma P12</a>
+                </li>       
             </ul>
         </div>
         <div class="card-body">           
@@ -607,8 +610,37 @@
 
 </div>
 </div>  
- <!-----------------------------------------------------------------TIPO LEYENDA ----------------------------------------------------------->
-             
+ <!----------------------------------------------------------------FIRMA P 12 ----------------------------------------------------------->
+       <div class="tab-pane fade" id="pills-firmaP12" role="tabpanel" aria-labelledby="pills-firmaP12-tab">
+<div class="card">
+    <div class="card-header">
+      Firma digital tipo p.12    
+    </div>
+    <div class="card-body">
+      <div class="modal-body" style="max-height: 60vh; overflow-y: auto;">
+         <div class="row">        
+        
+        <div class="form-group col-sm-3">
+                  <button type="button"  style="color: white;" class="btn btn-primary btn-sm btn-block" @click="consultarP12()" >Consultar</button>                
+        </div> 
+       
+        <div class="form-group col-sm-9">
+         <div class="alert alert-warning" role="alert">
+  <h3 class="alert-heading">{{ cadenaEstadoP12 }}</h3>
+  
+  <h4>{{ cadenaEstadoEnvio }}</h4>
+
+
+</div>  
+        </div>                               
+        </div> 
+      </div>
+  
+    </div>
+
+
+</div>
+</div>        
            
 <!---------------------------------------------------------------------------------------------------------------------------->
             </div>            
@@ -872,6 +904,8 @@ export default {
             selectEmisionGesPrueba:'0',
 
             selectEnvioFac:0,
+            cadenaEstadoEnvio:'Sin datos',
+            cadenaEstadoP12:'Estado. sin consultar',
         };
     },
 
@@ -2003,6 +2037,33 @@ validateFileExcel() {
 
                 
         },
+
+
+ consultarP12(){
+            let me=this;
+            let url = "/listarConsultarP12";
+            axios.get(url)
+                .then(function (response) {
+                    let respuesta = response.data; 
+                    if( respuesta.error === true) {                  
+
+                        me.cadenaEstadoP12 = respuesta.estado;
+                        me.cadenaEstadoEnvio = respuesta.mensaje;
+                    }else{
+                        me.cadenaEstadoP12 = respuesta.estado;                   
+           me.cadenaEstadoEnvio =
+    "fecha_inicio: " + respuesta.fecha_inicio +
+    "\nfecha_caducidad: " + respuesta.fecha_caducidad +
+    "\ndias_restantes: " + respuesta.dias_restantes;
+      }
+                   
+               
+                })
+                .catch(function (error) {
+                    error401(error);
+                });
+        },
+        
  verRubroSiat_xd(){
             let me=this;
             let url = "/litarRubroSiat_xd";

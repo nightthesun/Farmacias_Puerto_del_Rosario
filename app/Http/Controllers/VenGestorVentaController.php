@@ -117,84 +117,134 @@ class VenGestorVentaController extends Controller
          
     }
 
-    private function fac__firma_doc($claveEncriptada,$factura){
-                // 1. Obtener archivo .p12 desde storage/app/firma
- $archivoP12 = collect(Storage::files('firma'))->first();
- if (!$archivoP12) {
-     throw new \Exception('No se encontró ningún archivo .p12 en storage/app/firma');
- }
  
 
- $claveReducida = preg_replace('/^.{2}(.*).{3}$/', '$1', $claveEncriptada);
- $claveP12 = Crypt::decrypt($claveReducida);
- 
- // 3. Leer contenido del archivo .p12
- $contenidoP12 = Storage::get($archivoP12);
- 
- // 4. Extraer claves y certificado
- $certs = [];
- if (!openssl_pkcs12_read($contenidoP12, $certs, $claveP12)) {
-     throw new \Exception("No se pudo leer el archivo .p12 o la clave es incorrecta.");
- }
- $privateKey = $certs['pkey'];
- $publicCert = $certs['cert'];
- 
- // 5. Cargar el XML
- $doc = new \DOMDocument();
- $doc->preserveWhiteSpace = false;
- $doc->formatOutput = false;
- $doc->loadXML($factura);
- 
- // 6. Crear la firma digital
- $objDSig = new XMLSecurityDSig();
- // Cambiar método de canonicalización a Exclusivo con Comentarios
- $objDSig->setCanonicalMethod(XMLSecurityDSig::EXC_C14N_COMMENTS);
+private function fac__firma_doc($claveEncriptada, $factura)
+{
+    try {
 
- 
- // 7. Agregar referencia con algoritmos correctos
- $objDSig->addReference(
-     $doc,
-     XMLSecurityDSig::SHA256,
-    [
-        'http://www.w3.org/2000/09/xmldsig#enveloped-signature',
-        'http://www.w3.org/2001/10/xml-exc-c14n#WithComments'
-    ],
-    [
-        'uri' => '',
-        'force_uri' => true
-    ]
- );
- 
- // 8. Crear clave RSA SHA256
- $objKey = new XMLSecurityKey(XMLSecurityKey::RSA_SHA256, ['type' => 'private']);
- $objKey->loadKey($privateKey, false);
- 
- // 9. Firmar con la clave privada
- $objDSig->sign($objKey);
- 
- // 10. Incluir certificado público en la firma
- $objDSig->add509Cert($publicCert);
- 
- // 11. Agregar firma al XML
- $objDSig->appendSignature($doc->documentElement);
- 
- // 12. Guardar el XML firmado
- $xmlFirmado = $doc->saveXML();
+        // 1. Obtener archivo .p12
+        $archivoP12 = collect(Storage::files('firma'))->first();
 
- // 13. GZIP + Base64
- $gzipped = gzencode($xmlFirmado);
- $archivo = base64_encode($gzipped);
- 
- // 14. Calcular el HASH SHA256
- $hashArchivo = hash('sha256', $gzipped);
-return [
-    'hash' => $hashArchivo,
-    'archivo' => $archivo,
-    'xmlFirmado' => $xmlFirmado
+        if (!$archivoP12) {
+            throw new \Exception('No se encontró ningún archivo .p12 en storage/app/firma');
+        }
 
-];
+        // 2. Desencriptar contraseña
+        $claveReducida = preg_replace('/^.{2}(.*).{3}$/', '$1', $claveEncriptada);
+        $claveP12 = Crypt::decrypt($claveReducida);
+
+        // 3. Leer contenido del archivo
+        $contenidoP12 = Storage::get($archivoP12);
+
+        // 4. Extraer claves y certificado
+        $certs = [];
+
+        if (!openssl_pkcs12_read($contenidoP12, $certs, $claveP12)) {
+            throw new \Exception('No se pudo leer el archivo .p12 o la clave es incorrecta.');
+        }
+
+        $privateKey = $certs['pkey'];
+        $publicCert = $certs['cert'];
+
+        // 5. Obtener información del certificado
+        $datosCertificado = openssl_x509_parse($publicCert);
+
+        if (!$datosCertificado) {
+            throw new \Exception('No se pudo obtener la información del certificado.');
+        }
+
+        $fechaInicioTimestamp = $datosCertificado['validFrom_time_t'];
+        $fechaCaducidadTimestamp = $datosCertificado['validTo_time_t'];
+
+        $fechaInicio = date('Y-m-d H:i:s', $fechaInicioTimestamp);
+        $fechaCaducidad = date('Y-m-d H:i:s', $fechaCaducidadTimestamp);
+
+        $diasRestantes = (int) floor(
+            ($fechaCaducidadTimestamp - time()) / 86400
+        );
+
+        $certificadoVigente = (
+            time() >= $fechaInicioTimestamp &&
+            time() <= $fechaCaducidadTimestamp
+        );
+
+        // 6. Cargar XML
+        $doc = new \DOMDocument();
+        $doc->preserveWhiteSpace = false;
+        $doc->formatOutput = false;
+
+        if (!$doc->loadXML($factura)) {
+            throw new \Exception('No se pudo cargar el XML de la factura.');
+        }
+
+        // 7. Crear firma digital
+        $objDSig = new XMLSecurityDSig();
+
+        $objDSig->setCanonicalMethod(XMLSecurityDSig::EXC_C14N_COMMENTS);
+
+        $objDSig->addReference(
+            $doc,
+            XMLSecurityDSig::SHA256,
+            [
+                'http://www.w3.org/2000/09/xmldsig#enveloped-signature',
+                'http://www.w3.org/2001/10/xml-exc-c14n#WithComments'
+            ],
+            [
+                'uri' => '',
+                'force_uri' => true
+            ]
+        );
+
+        // 8. Crear clave RSA SHA256
+        $objKey = new XMLSecurityKey(
+            XMLSecurityKey::RSA_SHA256,
+            ['type' => 'private']
+        );
+
+        $objKey->loadKey($privateKey, false);
+
+        // 9. Firmar
+        $objDSig->sign($objKey);
+
+        // 10. Agregar certificado público
+        $objDSig->add509Cert($publicCert);
+
+        // 11. Agregar firma al XML
+        $objDSig->appendSignature($doc->documentElement);
+
+        // 12. Guardar XML firmado
+        $xmlFirmado = $doc->saveXML();
+
+        // 13. GZIP + Base64
+        $gzipped = gzencode($xmlFirmado);
+        $archivo = base64_encode($gzipped);
+
+        // 14. HASH SHA256
+        $hashArchivo = hash('sha256', $gzipped);
+
+        return [
+            'error' => false,
+            'hash' => $hashArchivo,
+            'archivo' => $archivo,
+            'xmlFirmado' => $xmlFirmado,
+            'fecha_inicio' => $fechaInicio,
+            'fecha_caducidad' => $fechaCaducidad,
+            'dias_restantes' => $diasRestantes,
+            'certificado_vigente' => $certificadoVigente
+        ];
+
+    } catch (\Throwable $e) {
+
+        return [
+            'error' => true,
+            'mensaje' => $e->getMessage()
+        ];
 
     }
+}
+
+
 
     private function fac__electronica_compra_venta($nitEmisor,$razonSocialEmisor,$municipio,$telefono,$numeroFactura,$cuf,$cufd,$codigoSucursal,$direccion,$codigoPuntoVenta,$fechaEmision,$nombreRazonSocial,$codigoTipoDocumentoIdentidad,$numeroDocumento,$complemento,$codigoCliente,$codigoMetodoPago,$numeroTarjeta,$montoTotal,$montoTotalSujetoIva,$codigoMoneda,$tipoCambio,$montoTotalMoneda,$leyenda,$usuario,$codigoDocumentoSector,$arrayProRecibo,$montoGiftCard,$descuentoAdicional,$codigoExcepcion,$tipo_pago_ejemplo){
        $detalles = ''; // Aquí se guardarán todos los detalles
@@ -755,11 +805,16 @@ if($version ==2){
 $iva = 0;
 $montoaPagar = 0;
                 $claveEncriptada = $arrayEstado_dosificacion_facctura['password']; //----------------------
+
                 $firma_f= $this->fac__firma_doc($claveEncriptada,$factura___e);                
-              //  return $firma_f;
+          
 $hashArchivo = $firma_f['hash'];
 $archivo = $firma_f['archivo'];
 $xmlFirmado_2 = $firma_f['xmlFirmado'];
+
+
+
+
 // Quitar la declaración XML del inicio
 $xmlFirmado_2 = preg_replace(
     '/^\s*<\?xml[^?]*\?>\s*/',

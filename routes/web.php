@@ -218,6 +218,7 @@ Route::group(['middleware' => 'auth'], function () {
     Route::get('/listarVehiculoNormal', [GetController::class, 'getVehiculoNormal']);     
     Route::get('/listarBloqueoLinea', [GetController::class, 'getBloqueoLinea']);  
     Route::get('/litarRubroSiat_xd', [GetController::class, 'getRubroSiat_xd']);    
+    Route::get('/listarConsultarP12', [GetController::class, 'getConsultarP12']);    
     Route::get('/listarTablaSiatConfiguracion', [GetController::class, 'getTablaSiatConfiguracion']);  
     Route::get('/listarSiatListaContingencia', [GetController::class, 'getSiatListaContingencia']);  
     Route::get('/listarTipoCajaX2', [GetController::class, 'get_tipo_caja_x2']); 
